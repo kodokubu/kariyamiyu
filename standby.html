@@ -3,8 +3,8 @@
 <title>standby — 刈谷みゆ</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Helvetica Neue",Arial,sans-serif}
-#yt{position:fixed;inset:0;width:100%;height:100%;border:0}
-#filter{position:fixed;inset:0;pointer-events:none;background:rgba(0,0,0,.45)}
+#yt{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,150vh);aspect-ratio:16/9;border:0}
+#filter{position:fixed;inset:0;pointer-events:none;background:rgba(0,0,0,.68)}
 #scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px);animation:scanmove 9s linear infinite}
 @keyframes scanmove{from{background-position:0 0}to{background-position:0 120px}}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.75) 100%)}
@@ -18,8 +18,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Helv
 #url::placeholder{color:rgba(255,255,255,.55)}
 #bar button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.45);border-radius:999px;color:#fff;padding:10px 18px;cursor:pointer;font-size:13px;letter-spacing:.1em;backdrop-filter:blur(6px)}
 #bar button:hover{background:rgba(255,255,255,.28)}
-#hist{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-#hist button{background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.3);border-radius:999px;color:rgba(255,255,255,.85);padding:6px 14px;cursor:pointer;font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hist{margin-top:14px;display:flex;flex-direction:column;gap:8px;align-items:center}
+#hist button{background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.3);border-radius:999px;color:rgba(255,255,255,.85);padding:6px 14px;cursor:pointer;font-size:12px;max-width:min(88vw,420px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #back{position:fixed;top:14px;left:16px;color:rgba(255,255,255,.8);font-size:12px;letter-spacing:.15em;text-decoration:none;transition:opacity .6s}
 #back.hide{opacity:0;pointer-events:none}
 </style></head><body>
@@ -31,7 +31,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Helv
 <div id="bar">
 <input id="url" placeholder="youtube url">
 <button id="play">play</button>
-<button id="sound">sound on</button>
+<button id="sound" style="background:#fff;color:#000;border-color:#fff">sound on</button>
 <button id="full">full</button>
 </div>
 <div id="hist"></div>
@@ -47,14 +47,17 @@ tick();setInterval(tick,1000);
 function vid(u){const m=u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);return m?m[1]:null}
 function load(id){document.getElementById('yt').src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&loop=1&playlist='+id+'&controls=0&rel=0&enablejsapi=1';
  localStorage.setItem('standby-yt',id);
- soundOn=false;document.getElementById('sound').textContent='sound on';}
+ soundOn=false;const sb=document.getElementById('sound');sb.textContent='sound on';sb.style.background='#fff';sb.style.color='#000';}
 function history(){try{return JSON.parse(localStorage.getItem('standby-hist')||'[]')}catch(e){return[]}}
 function renderHist(){const el=document.getElementById('hist');el.innerHTML='';
  history().forEach(h=>{const b=document.createElement('button');b.textContent=h.label;b.title=h.url;
   b.onclick=()=>{load(h.id);hideSoon()};el.appendChild(b)});}
-function addHist(id,url){let h=history().filter(x=>x.id!==id);
- h.unshift({id:id,url:url,label:url.replace(/^https?:\/\/(www\.)?/,'')});
- localStorage.setItem('standby-hist',JSON.stringify(h.slice(0,8)));renderHist();}
+async function addHist(id,url){let label=url.replace(/^https?:\/\/(www\.)?/,'');
+ try{const r=await fetch('https://noembed.com/embed?url=https://www.youtube.com/watch?v='+id);
+  const j=await r.json();if(j.title)label=j.title;}catch(e){}
+ let h=history().filter(x=>x.id!==id);
+ h.unshift({id:id,url:url,label:label});
+ localStorage.setItem('standby-hist',JSON.stringify(h.slice(0,3)));renderHist();}
 function play(){const u=document.getElementById('url').value.trim();const id=vid(u);
  if(!id){alert('youtube urlが読み取れなかったよ');return}
  load(id);addHist(id,u);hideSoon();}
@@ -64,7 +67,7 @@ document.getElementById('sound').onclick=e=>{const f=document.getElementById('yt
  soundOn=!soundOn;
  f.contentWindow.postMessage(JSON.stringify({event:'command',func:soundOn?'unMute':'mute',args:[]}),'*');
  if(soundOn)f.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[80]}),'*');
- e.target.textContent=soundOn?'sound off':'sound on';};
+ e.target.textContent=soundOn?'sound off':'sound on';e.target.style.background=soundOn?'rgba(255,255,255,.12)':'#fff';e.target.style.color=soundOn?'#fff':'#000';};
 document.getElementById('full').onclick=()=>{
  if(document.fullscreenElement)document.exitFullscreen();
  else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});};
