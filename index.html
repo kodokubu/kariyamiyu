@@ -3,7 +3,7 @@
 <title>☆刈谷みゆのホムペ☆</title>
 <style>
 body{margin:0;background:#ffe6f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Ctext x='4' y='22' font-size='16' fill='%23ffb7d5'%3E%E2%98%86%3C/text%3E%3C/svg%3E");color:#5a3a5e;font-family:"MS PGothic","Hiragino Maru Gothic ProN",sans-serif;font-size:13px}
-.wrap{max-width:380px;margin:0 auto;padding:10px}
+.wrap{max-width:640px;margin:0 auto;padding:10px}
 table.frame{width:100%;table-layout:fixed;border:3px double #ff8fbf;background:#fffafc;border-collapse:separate}
 td{padding:10px;vertical-align:top}
 h1{text-align:center;font-size:26px;color:#e7549b;text-shadow:2px 2px 0 #ffd3e8;margin:8px 0}
@@ -22,7 +22,6 @@ button{background:#ffe6f2;border:2px outset #ffb7d5;padding:4px 14px;cursor:poin
 .blink{animation:bl 1s steps(2) infinite;color:#e7549b;font-weight:bold}
 @keyframes bl{50%{opacity:0}}
 hr{border:0;border-top:1px dashed #ff8fbf}
-.menu{display:none}
 </style></head><body><div class="wrap">
 <table class="frame"><tr><td colspan="2">
 <div class="marquee"><span>☆☆☆ ようこそ！ 刈谷みゆのホームページへ ☆ 作った動画と、ブラウザで触れる小さなアプリの置き場です ☆☆☆</span></div>
@@ -32,23 +31,8 @@ hr{border:0;border-top:1px dashed #ff8fbf}
 <span class="small">キリ番の方は掲示板で報告してくださいね（自己申告制）</span></p>
 </td></tr>
 <tr>
-<td class="menu">
-<b>★MENU★</b>
-<a href="#top">★トップ</a>
-<a href="#app">★触れるアプリ</a>
-<a href="#movie">★動画アーカイブ</a>
-<a href="#profile">★プロフィール</a>
-<a href="#link">★リンク集</a>
-<a href="#bbs">★掲示板</a>
-<hr>
-<p class="small">相互リンク募集中！<br>リンクフリーです♪</p>
-<p><a class="banner" href="#">刈谷みゆ</a></p>
-</td>
-<td>
-<p class="center">☆*:.｡. o(≧▽≦)o .｡.:*☆<br>♪☆♪☆♪☆♪☆♪☆♪☆♪</p><h2 id="app">★ 触れる試作：平面アニメ</h2>
-<p>拍ごとに色と配置が切り替わる、平面構成風グリッドアニメです。動画で見るだけでなく、触って遊べます♪</p>
-<canvas id="c" width="960" height="540"></canvas>
-<p><button id="toggle">止める</button> <button id="shuffle">配置を変える</button></p>
+<td colspan="2">
+<p class="center">☆*:.｡. o(≧▽≦)o .｡.:*☆<br>♪☆♪☆♪☆♪☆♪☆♪☆♪</p>
 
 <h2 id="app2">★ 歌詞画メーカー</h2>
 <p><a href="lyric-maker.html">→ 歌詞画メーカーで遊ぶ♪</a></p>
@@ -83,18 +67,4 @@ hr{border:0;border-top:1px dashed #ff8fbf}
 刈谷みゆ／ VOICEVOX：雨晴はう<br>
 当サイトはリンクフリーです♪ 相互リンク募集中☆<br>無断転載はご遠慮ください。キリ番報告は掲示板まで♡
 </td></tr></table>
-</div><script>
-const cv=document.getElementById('c'),x=cv.getContext('2d');let run=true,seed=1,last=0;
-const cols=['#ff8fbf','#8fd8ff','#ffe28a','#b8f0c8','#c9b8ff','#ffffff'];
-function rnd(n){seed=(seed*1103515245+12345)%2147483648;return seed%n}
-function draw(){x.fillStyle='#221a33';x.fillRect(0,0,960,540);const gw=8,gh=5,cw=960/gw,ch=540/gh;
-for(let i=0;i<gw;i++)for(let j=0;j<gh;j++){x.fillStyle=cols[rnd(cols.length)];const t=rnd(4);
-if(t===0)x.fillRect(i*cw+8,j*ch+8,cw-16,ch-16);
-else if(t===1){x.beginPath();x.arc(i*cw+cw/2,j*ch+ch/2,Math.min(cw,ch)/2-10,0,7);x.fill()}
-else if(t===2){x.beginPath();x.moveTo(i*cw+10,j*ch+ch-10);x.lineTo(i*cw+cw/2,j*ch+10);x.lineTo(i*cw+cw-10,j*ch+ch-10);x.fill()}
-else x.fillRect(i*cw+8,j*ch+ch/2-9,cw-16,18)}}
-function loop(ts){if(run&&ts-last>500){seed=Math.floor(Math.random()*1e9);draw();last=ts}requestAnimationFrame(loop)}
-draw();requestAnimationFrame(loop);
-document.getElementById('toggle').onclick=e=>{run=!run;e.target.textContent=run?'止める':'動かす'};
-document.getElementById('shuffle').onclick=()=>{seed=Math.floor(Math.random()*1e9);draw()};
-</script></body></html>
+</div></body></html>
