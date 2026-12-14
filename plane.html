@@ -7,11 +7,11 @@
 <style>
   html,body{margin:0;padding:0;background:#000;height:100%;}
   body{font-family:sans-serif;overflow:hidden;}
-  #stage{position:relative;width:100vw;height:100dvh;display:flex;align-items:center;justify-content:center;background:#000;}
-  canvas{display:block;width:min(100vw,100dvh);height:min(100vw,100dvh);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  #stage{position:relative;width:100vw;height:100dvh;background:#000;}
+  canvas{display:block;width:100%;height:100%;cursor:pointer;-webkit-tap-highlight-color:transparent;}
   /* 操作パネル：普段は下部に小さく、操作がないと薄くなる */
   #panel{
-    position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+    position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:2;
     display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;
     max-width:calc(100vw - 16px);box-sizing:border-box;
     padding:8px 12px;border-radius:999px;
@@ -45,7 +45,7 @@
 </head>
 <body>
 <div id="stage">
-  <canvas id="c" width="720" height="720" title="タップで配色切替"></canvas>
+  <canvas id="c" title="タップで色反転"></canvas>
   <a id="backlink" href="./">← ホムペ</a>
   <div id="panel">
     <button id="playBtn" type="button" aria-label="一時停止">⏸ 一時停止</button>
@@ -55,12 +55,11 @@
       <span id="bpmVal">120</span>
       <button id="tapBtn" type="button" title="拍に合わせて押すとテンポが合います（Tキーでも可）">タップ</button>
     </span>
-    <span class="group" role="group" aria-label="配色">
-      <span class="label">配色</span>
-      <button type="button" class="palBtn" data-pal="-1" aria-pressed="true">自動</button>
-      <button type="button" class="palBtn" data-pal="0" aria-pressed="false">1</button>
-      <button type="button" class="palBtn" data-pal="1" aria-pressed="false">2</button>
-      <button type="button" class="palBtn" data-pal="2" aria-pressed="false">3</button>
+    <span class="group" role="group" aria-label="エフェクト">
+      <button id="invertBtn" type="button" aria-pressed="false" title="色を反転します（Iキー／映像タップでも可）">反転</button>
+      <button id="fadeBtn" type="button" aria-pressed="true" title="拍いっぱいかけて次の絵へじわっと切り替えます">フェード</button>
+      <button id="zoomBtn" type="button" aria-pressed="true" title="拍の頭で少しだけ拡大します">拍ズーム</button>
+      <button id="splitBtn" type="button" aria-pressed="false" title="4拍で1→2→4→8分割と増えてリセットします（Sキーでも可）">分割</button>
     </span>
     <button id="fullBtn" type="button">⛶ 全画面</button>
   </div>
@@ -68,9 +67,10 @@
 <script>
 "use strict";
 // 平面構成風グリッド図形アニメ (plane_anim.py のWeb移植)
-// 720x720 / 6x6グリッド / 1拍ごとに配置と配色が切り替わる16拍ループ
-// ライブ・配信用：全画面／BPM調整（既定120）／一時停止／配色切替
-const W = 720, H = 720, BEATS = 16;
+// 画面全体に広がるグリッド / 1拍ごとに配置と配色が切り替わる16拍ループ
+// ライブ・配信用：全画面／BPM調整（既定120）／タップテンポ／一時停止
+// エフェクト：色反転（Iキー・映像タップ）／フェード／拍ズーム／分割（Sキー）
+const BEATS = 16;
 const PALS = [
   ["rgb(246,244,239)","rgb(30,30,30)","rgb(90,90,90)","rgb(216,211,200)","rgb(217,78,58)"],
   ["rgb(240,245,245)","rgb(20,120,130)","rgb(240,160,60)","rgb(40,40,50)","rgb(220,90,90)"],
@@ -90,26 +90,34 @@ function makeRng(seed){
   };
 }
 
-function layout(seed){
+// 画面比に合わせて図形を配置する。セルは正方形のまま（短辺を6分割）、
+// 長辺方向はセル数が増える。座標は半セル単位（1単位 = セルの半分）。
+function layout(seed, cols, rows){
   const rng = makeRng(seed);
-  const cell = W / 6;               // 120
   const placed = [], items = [];
   const choice = arr => arr[Math.floor(rng() * arr.length)];
   const overlaps = (x,y,w,h) =>
     placed.some(([a,b,c,e]) => x < c && a < x + w && y < e && b < y + h);
 
-  for (const [tier, count] of [["l",2],["m",5],["s",14]]){
+  // 図形の数は面積（6x6=36セル基準）に比例させる
+  const area = (cols * rows) / 36;
+  const tiers = [
+    ["l", Math.max(1, Math.round(2 * area))],
+    ["m", Math.max(2, Math.round(5 * area))],
+    ["s", Math.max(4, Math.round(14 * area))]
+  ];
+  for (const [tier, count] of tiers){
     for (let n = 0; n < count; n++){
       for (let tries = 0; tries < 60; tries++){
-        let w, h;
-        if (tier === "l"){ w = choice([2,3]) * cell; h = choice([2,3]) * cell; }
-        else if (tier === "m"){ w = choice([1,2]) * cell; h = choice([1,2]) * cell; }
-        else { w = choice([cell/2, cell]); h = choice([cell/2, cell]); }
-        // 半セル刻みで配置
-        const nx = Math.floor((W - w) / (cell/2)) + 1;
-        const ny = Math.floor((H - h) / (cell/2)) + 1;
-        const x = Math.floor(rng() * nx) * (cell/2);
-        const y = Math.floor(rng() * ny) * (cell/2);
+        let w, h; // 半セル単位
+        if (tier === "l"){ w = choice([4,6]); h = choice([4,6]); }
+        else if (tier === "m"){ w = choice([2,4]); h = choice([2,4]); }
+        else { w = choice([1,2]); h = choice([1,2]); }
+        const nx = Math.floor(cols * 2 - w) + 1;
+        const ny = Math.floor(rows * 2 - h) + 1;
+        if (nx <= 0 || ny <= 0) continue;
+        const x = Math.floor(rng() * nx);
+        const y = Math.floor(rng() * ny);
         if (!overlaps(x,y,w,h)){
           placed.push([x,y,x+w,y+h]);
           items.push({x,y,w,h,
@@ -132,55 +140,149 @@ const bpmInput = document.getElementById("bpm");
 const bpmVal = document.getElementById("bpmVal");
 const tapBtn = document.getElementById("tapBtn");
 const fullBtn = document.getElementById("fullBtn");
-const palBtns = [...document.querySelectorAll(".palBtn")];
+const invertBtn = document.getElementById("invertBtn");
+const fadeBtn = document.getElementById("fadeBtn");
+const zoomBtn = document.getElementById("zoomBtn");
+const splitBtn = document.getElementById("splitBtn");
 
-// 高解像度ディスプレイでもぼやけないよう内部解像度を合わせる
-function fitCanvas(){
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-}
-fitCanvas();
-
-// paletteMode: -1 = 拍ごとに3配色を自動切替（Python版と同じ）、0..2 = 配色固定
-let paletteMode = -1;
+// ---- 画面サイズとフレーム描画 ----
+// 各拍の絵はオフスクリーンに描いておき、表示時にフェード／ズームをかける。
+let viewW = 0, viewH = 0, dpr = 1;
 let currentBeat = 0;
+const frameCur = document.createElement("canvas");
+const framePrev = document.createElement("canvas");
+let hasPrev = false;
+// 分割エフェクト：4拍サイクルで 1→2→4→8 分割と増え、次で1画面にリセット
+let splitOn = false;
+let splitStep = 0; // 0=1画面, 1=2分割, 2=4分割, 3=8分割
 
-function draw(beat){
-  const pal = PALS[paletteMode >= 0 ? paletteMode : beat % PALS.length];
-  const items = layout(42 + beat);
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  ctx.fillStyle = pal[0];
-  ctx.fillRect(0, 0, W, H);
+function splitGrid(){
+  if (!splitOn || splitStep === 0) return [1, 1];
+  const landscape = viewW >= viewH;
+  if (splitStep === 1) return landscape ? [2, 1] : [1, 2];
+  if (splitStep === 2) return [2, 2];
+  return landscape ? [4, 2] : [2, 4];
+}
+
+// 1つの分割画面（タイル）に、その拍・そのタイル用の絵を描く。
+// 配置はタイルごとにシードをずらして変えるが、配色は全タイル共通にする。
+function drawTile(g, beat, tileIndex, tx, ty, tw, th){
+  const pal = PALS[beat % PALS.length];
+  const cell = Math.min(tw, th) / 6;
+  const cols = tw / cell, rows = th / cell;
+  const seed = splitOn ? 10000 + beat * 32 + tileIndex * 7 : 42 + beat;
+  const items = layout(seed, cols, rows);
+  g.save();
+  g.beginPath();
+  g.rect(tx, ty, tw, th);
+  g.clip();
+  g.fillStyle = pal[0];
+  g.fillRect(tx, ty, tw, th);
+  const u = cell / 2; // 半セル
   for (const it of items){
-    ctx.fillStyle = pal[it.ci];
+    g.fillStyle = pal[it.ci];
+    const x = tx + it.x * u, y = ty + it.y * u, w = it.w * u, h = it.h * u;
     if (it.kind === "circle"){
-      ctx.beginPath();
-      ctx.ellipse(it.x + it.w/2, it.y + it.h/2, it.w/2, it.h/2, 0, 0, Math.PI*2);
-      ctx.fill();
+      g.beginPath();
+      g.ellipse(x + w/2, y + h/2, w/2, h/2, 0, 0, Math.PI*2);
+      g.fill();
     } else {
-      ctx.fillRect(it.x, it.y, it.w, it.h);
+      g.fillRect(x, y, w, h);
+    }
+  }
+  g.restore();
+}
+
+function renderBeat(target, beat){
+  target.width = canvas.width;
+  target.height = canvas.height;
+  const g = target.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const [gx, gy] = splitGrid();
+  // タイルの境目はデバイスピクセルに揃えて、境界線なしでも隙間が出ないようにする
+  const edge = (i, total, n) => Math.round(i * total / n * dpr) / dpr;
+  let tileIndex = 0;
+  for (let row = 0; row < gy; row++){
+    const ty = edge(row, viewH, gy), th = edge(row + 1, viewH, gy) - ty;
+    for (let col = 0; col < gx; col++){
+      const tx = edge(col, viewW, gx), tw = edge(col + 1, viewW, gx) - tx;
+      drawTile(g, beat, tileIndex++, tx, ty, tw, th);
     }
   }
 }
 
-window.addEventListener("resize", () => { fitCanvas(); draw(currentBeat); });
+function fitCanvas(){
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  viewW = stage.clientWidth;
+  viewH = stage.clientHeight;
+  canvas.width = Math.round(viewW * dpr);
+  canvas.height = Math.round(viewH * dpr);
+  renderBeat(frameCur, currentBeat);
+  hasPrev = false;
+}
+
+// ---- エフェクト ----
+let inverted = false;
+let fadeOn = true;
+let zoomOn = true;
+let fadeStartAt = 0, fadeDurMs = 0;
+
+function setInverted(on){
+  inverted = on;
+  canvas.style.filter = on ? "invert(1)" : "";
+  invertBtn.setAttribute("aria-pressed", String(on));
+}
+invertBtn.addEventListener("click", () => setInverted(!inverted));
+// 映像タップでも反転（パネルは出さない）
+canvas.addEventListener("pointerdown", () => setInverted(!inverted));
+
+fadeBtn.addEventListener("click", () => {
+  fadeOn = !fadeOn;
+  fadeBtn.setAttribute("aria-pressed", String(fadeOn));
+  if (!fadeOn) hasPrev = false;
+});
+zoomBtn.addEventListener("click", () => {
+  zoomOn = !zoomOn;
+  zoomBtn.setAttribute("aria-pressed", String(zoomOn));
+});
+function setSplit(on){
+  splitOn = on;
+  splitStep = 0; // オンにした拍は1画面から始める
+  splitBtn.setAttribute("aria-pressed", String(on));
+  hasPrev = false;
+  renderBeat(frameCur, currentBeat);
+}
+splitBtn.addEventListener("click", () => setSplit(!splitOn));
 
 // ---- テンポと再生 ----
 let bpm = 120;                 // 既定120BPM = 0.5秒/拍
 let playing = true;
 let timerId = null;
 let nextBeatAt = 0;            // 次の拍の時刻 (performance.now 基準)
+let beatStartAt = 0;           // 今の拍が始まった時刻
 let remainingMs = 60000 / bpm; // 一時停止中に残っている時間
 
 function schedule(ms){
   clearTimeout(timerId);
-  nextBeatAt = performance.now() + ms;
+  const now = performance.now();
+  nextBeatAt = now + ms;
+  beatStartAt = nextBeatAt - 60000 / bpm;
   timerId = setTimeout(advance, ms);
 }
 function advance(){
+  // フェード用に今の絵を取っておく
+  if (fadeOn){
+    framePrev.width = frameCur.width;
+    framePrev.height = frameCur.height;
+    framePrev.getContext("2d").drawImage(frameCur, 0, 0);
+    hasPrev = true;
+    fadeStartAt = performance.now();
+    // 拍いっぱいかけてクロスフェードする（消え終わったらすぐ次のインが始まる）
+    fadeDurMs = 60000 / bpm;
+  }
   currentBeat = (currentBeat + 1) % BEATS;
-  draw(currentBeat);
+  if (splitOn) splitStep = (splitStep + 1) % 4;
+  renderBeat(frameCur, currentBeat);
   schedule(60000 / bpm);
 }
 function setPlaying(on){
@@ -191,6 +293,7 @@ function setPlaying(on){
   } else {
     remainingMs = Math.max(0, nextBeatAt - performance.now());
     clearTimeout(timerId);
+    hasPrev = false;
   }
   playBtn.textContent = playing ? "⏸ 一時停止" : "▶ 再生";
   playBtn.setAttribute("aria-label", playing ? "一時停止" : "再生");
@@ -213,6 +316,35 @@ function setBpm(newBpm){
   }
 }
 bpmInput.addEventListener("input", () => setBpm(Number(bpmInput.value)));
+
+// ---- 表示ループ（フェードと拍ズーム） ----
+function drawFrame(now){
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 拍ズーム：拍の頭で少し拡大し、拍の終わりに向けて戻る
+  let scale = 1;
+  if (zoomOn && playing){
+    const phase = Math.min(1, Math.max(0, (now - beatStartAt) / (60000 / bpm)));
+    scale = 1 + 0.035 * (1 - phase) * (1 - phase);
+  }
+  const w = canvas.width * scale, h = canvas.height * scale;
+  const x = (canvas.width - w) / 2, y = (canvas.height - h) / 2;
+
+  if (hasPrev && fadeOn){
+    const p = Math.min(1, (now - fadeStartAt) / fadeDurMs);
+    ctx.drawImage(framePrev, x, y, w, h);
+    ctx.globalAlpha = p;
+    ctx.drawImage(frameCur, x, y, w, h);
+    ctx.globalAlpha = 1;
+    if (p >= 1) hasPrev = false;
+  } else {
+    ctx.drawImage(frameCur, x, y, w, h);
+  }
+  requestAnimationFrame(drawFrame);
+}
 
 // ---- タップテンポ ----
 // 拍に合わせて押す間隔（直近最大5区間の平均）からBPMを計算して反映する。
@@ -240,21 +372,6 @@ tapBtn.addEventListener("click", () => {
   if (performance.now() - lastTapPointerAt > 300) handleTap();
 });
 
-// ---- 配色切替 ----
-function setPalette(mode){
-  paletteMode = mode;
-  for (const b of palBtns)
-    b.setAttribute("aria-pressed", String(Number(b.dataset.pal) === mode));
-  draw(currentBeat);
-}
-for (const b of palBtns)
-  b.addEventListener("click", () => setPalette(Number(b.dataset.pal)));
-
-// タップ／クリックで配色バリエーション切替（自動 → 1 → 2 → 3 → 自動…）
-canvas.addEventListener("pointerdown", () => {
-  setPalette(paletteMode >= 2 ? -1 : paletteMode + 1);
-});
-
 // ---- 全画面 ----
 function toggleFullscreen(){
   if (document.fullscreenElement || document.webkitFullscreenElement){
@@ -271,14 +388,14 @@ for (const ev of ["fullscreenchange", "webkitfullscreenchange"]){
     const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
     fullBtn.textContent = on ? "⛶ 全画面を終了" : "⛶ 全画面";
     fitCanvas();
-    draw(currentBeat);
     wake();
   });
 }
+window.addEventListener("resize", fitCanvas);
 
 // ---- パネルの自動フェード ----
 // マウス移動／パネルへのタッチ／キー操作で表示し、3秒操作がなければ薄くなる。
-// 薄い間もパネルはタップできる（タップで再表示）。映像タップは配色切替専用で、
+// 薄い間もパネルはタップできる（タップで再表示）。映像タップは反転専用で、
 // パネルは出さない（流している最中に邪魔しないため）。
 let idleTimer = null;
 function wake(){
@@ -300,11 +417,16 @@ window.addEventListener("keydown", e => {
     toggleFullscreen();
   } else if ((e.key === "t" || e.key === "T") && !e.repeat){
     handleTap();
+  } else if ((e.key === "i" || e.key === "I") && !e.repeat){
+    setInverted(!inverted);
+  } else if ((e.key === "s" || e.key === "S") && !e.repeat){
+    setSplit(!splitOn);
   }
 });
 
-draw(0);
+fitCanvas();
 schedule(60000 / bpm);
+requestAnimationFrame(drawFrame);
 wake();
 </script>
 </body>
