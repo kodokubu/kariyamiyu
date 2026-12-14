@@ -17,7 +17,9 @@ button{background:#ffe6f2;border:2px outset #ffb7d5;padding:8px 18px;cursor:poin
 </style></head><body><div class="wrap"><div class="frame">
 <h1>☆歌詞画メーカー☆</h1>
 <p class="center small">歌詞を入れて、背景と文字を選んでね♪<br>できたら画像として保存できます</p>
-<canvas id="c" width="1080" height="1080"></canvas>
+<canvas id="c" width="1080" height="1080" style="display:none"></canvas>
+<img id="preview" alt="歌詞画プレビュー" style="width:100%;border:2px inset #ccc">
+<p class="center small">画像を長押しでも保存できるよ♪</p>
 <label>歌詞（改行OK）</label>
 <textarea id="lyric" rows="4">ねぇ、あれから何年？
 帰り道、一人の車内
@@ -31,35 +33,29 @@ button{background:#ffe6f2;border:2px outset #ffb7d5;padding:8px 18px;cursor:poin
 <label>背景パターン</label>
 <select id="pattern">
 <option value="deco">☆♪デコ散らし</option>
-<option value="check">チェック</option>
-<option value="dots">水玉</option>
-<option value="stripe">ストライプ</option>
-<option value="heart">ハート柄</option>
-<option value="plain">なし（グラデだけ）</option>
+<option value="plain">無地（グラデだけ）</option>
 </select>
 <label>文字の傾き</label>
 <input type="range" id="tilt" min="-12" max="12" value="-3">
-<label>文字のぼかし（光る感じ）</label>
-<input type="range" id="blur" min="0" max="40" value="12">
+<label>文字の装飾</label>
+<div id="decoBtns">
+<button data-deco="normal">ノーマル</button><button data-deco="outline">白ふち</button><button data-deco="neon">ネオン</button>
+</div>
 <label>フォント</label>
 <select id="font">
 <option value='"Hachi Maru Pop",sans-serif'>はちまるポップ（プリクラ風）</option>
-<option value='"Mochiy Pop One",sans-serif'>もちぽっぷ（ぶりぶり）</option>
-<option value='"Zen Maru Gothic",sans-serif'>Zen丸ゴシック</option>
-<option value='"M PLUS Rounded 1c",sans-serif'>M PLUS Rounded</option>
 <option value='"Kaisei Decol",serif'>解星デコール</option>
-<option value='"Hiragino Mincho ProN","Yu Mincho",serif'>明朝</option>
+<option value='"Mochiy Pop One",sans-serif'>もちぽっぷ（ぶりぶり）</option>
 </select>
 <p class="center"><button id="dl">☆ 画像を保存する ☆</button></p>
-<p class="center small">保存できないときは、下の画像を長押しして保存してね♪</p>
-<img id="preview" alt="歌詞画プレビュー" style="width:100%;border:1px dashed #ffb7d5">
 <p class="center small"><a href="index.html">← トップへ戻る</a><br>歌詞の著作権は各権利者に帰属します</p>
 </div></div>
 <script>
 const cv=document.getElementById('c'),x=cv.getContext('2d');
 const bgList=[['#ffd9ea','#fff0f7'],['#cfe8ff','#eef7ff'],['#d8f5e3','#f2fff6'],['#2b2140','#4a3566'],['#fff3c9','#fffaf0'],['#222222','#444444']];
-const fgList=['#5a3a5e','#e7549b','#ffffff','#3a6ea5','#222222','#ffd700'];
-let bg=0,fg=0;
+const fgList=['#e7549b','#3a6ea5','#e6a817'];
+let bg=0,fg=0,deco='outline';
+document.querySelectorAll('#decoBtns button').forEach(b=>b.onclick=()=>{deco=b.dataset.deco;draw()});
 function sw(id,list,cb){const el=document.getElementById(id);list.forEach((c,i)=>{const b=document.createElement('button');b.style.background=Array.isArray(c)?`linear-gradient(135deg,${c[0]},${c[1]})`:c;b.onclick=()=>{cb(i);draw()};el.appendChild(b)})}
 sw('bgs',bgList,i=>bg=i);sw('fgs',fgList,i=>fg=i);
 function draw(){
@@ -80,21 +76,18 @@ function draw(){
  x.textAlign='center';x.textBaseline='middle';
  const lh=size*1.55,startY=540-(lines.length-1)*lh/2;
  const tilt=+document.getElementById('tilt').value*Math.PI/180;
- const blur=+document.getElementById('blur').value;
  x.save();x.translate(540,540);x.rotate(tilt);x.translate(-540,-540);
  // glow behind text
- x.shadowColor=fgList[fg];x.shadowBlur=blur;x.fillStyle=fgList[fg];
- lines.forEach((l,i)=>{x.fillText(l,540,startY+i*lh);x.fillText(l,540,startY+i*lh)});
- x.shadowBlur=0;
+ if(deco==='neon'){x.shadowColor=fgList[fg];x.shadowBlur=34;x.fillStyle='#ffffff';
+   lines.forEach((l,i)=>{x.fillText(l,540,startY+i*lh);x.fillText(l,540,startY+i*lh)});x.shadowBlur=0;}
  lines.forEach((l,i)=>{
-   x.lineWidth=size/7;x.strokeStyle=bg===3||bg===5?'rgba(0,0,0,.55)':'rgba(255,255,255,.85)';
-   x.strokeText(l,540,startY+i*lh);
-   x.fillStyle=fgList[fg];x.fillText(l,540,startY+i*lh);
+   if(deco==='outline'){x.lineWidth=size/6;x.strokeStyle='#ffffff';x.strokeText(l,540,startY+i*lh);}
+   x.fillStyle=deco==='neon'?'#ffffff':fgList[fg];x.fillText(l,540,startY+i*lh);
  });
  x.restore();x.shadowBlur=0;
 
 }
-['lyric','size','pattern','tilt','blur'].forEach(id=>document.getElementById(id).addEventListener('input',()=>draw()));
+['lyric','size','pattern','tilt'].forEach(id=>document.getElementById(id).addEventListener('input',()=>draw()));
 document.getElementById('font').addEventListener('change',async e=>{await document.fonts.load(`bold 64px ${e.target.value}`);draw()});
 document.fonts.ready.then(()=>draw());
 function refreshPreview(){document.getElementById('preview').src=cv.toDataURL('image/png')}
