@@ -22,6 +22,16 @@ button{background:#ffe6f2;border:2px outset #ffb7d5;padding:4px 14px;cursor:poin
 .blink{animation:bl 1s steps(2) infinite;color:#e7549b;font-weight:bold}
 @keyframes bl{50%{opacity:0}}
 hr{border:0;border-top:1px dashed #ff8fbf}
+/* ガラケー液晶の荒さ演出（控えめ） */
+.wrap{filter:contrast(1.04) saturate(1.06) brightness(1.01)}
+body{text-shadow:0 0 1px rgba(231,84,155,.18)}
+img{image-rendering:pixelated}
+body::before{content:"";position:fixed;inset:0;z-index:999;pointer-events:none;
+background:
+repeating-linear-gradient(0deg,rgba(70,30,70,.055) 0 1px,transparent 1px 3px),
+repeating-linear-gradient(90deg,rgba(255,90,140,.028) 0 1px,rgba(90,200,255,.028) 1px 2px,transparent 2px 3px)}
+body::after{content:"";position:fixed;inset:0;z-index:1000;pointer-events:none;
+background:radial-gradient(ellipse at center,transparent 62%,rgba(120,60,110,.10) 100%)}
 </style></head><body><div class="wrap">
 <table class="frame"><tr><td colspan="2">
 <div class="marquee"><span>☆☆☆ ようこそ！ 刈谷みゆのホームページへ ☆ 作った動画と、ブラウザで触れる小さなアプリの置き場です ☆☆☆</span></div>
