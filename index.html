@@ -40,17 +40,17 @@ repeating-linear-gradient(0deg,rgba(70,30,70,.055) 0 1px,transparent 1px 3px),
 repeating-linear-gradient(90deg,rgba(255,90,140,.028) 0 1px,rgba(90,200,255,.028) 1px 2px,transparent 2px 3px)}
 body::after{content:"";position:fixed;inset:0;z-index:1000;pointer-events:none;
 background:radial-gradient(ellipse at center,transparent 62%,rgba(120,60,110,.10) 100%)}
-/* みゆ画像タップで一言（吹き出し） */
+/* みゆ画像タップで一言（吹き出しは顔より下・胴体のあたりに出す） */
 .miyu-wrap{position:relative;display:inline-block}
 #miyu-photo{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s}
 #miyu-photo:active{transform:scale(.97)}
-.miyu-bubble{position:absolute;left:50%;bottom:calc(100% - 4px);z-index:10;white-space:nowrap;
+.miyu-bubble{position:absolute;left:50%;top:62%;z-index:10;white-space:nowrap;
 background:#fff;border:2px solid #ff8fbf;border-radius:14px;padding:6px 14px;
 color:#c2437f;font-size:14px;font-weight:bold;box-shadow:2px 2px 0 #ffd3e8;
 opacity:0;pointer-events:none;transform:translate(-50%,8px) scale(.9);
 transition:opacity .18s,transform .18s}
-.miyu-bubble::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);
-border:7px solid transparent;border-top-color:#ff8fbf;border-bottom:0}
+.miyu-bubble::after{content:"";position:absolute;left:50%;bottom:100%;transform:translateX(-50%);
+border:7px solid transparent;border-bottom-color:#ff8fbf;border-top:0}
 .miyu-bubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
 .privacy-link{font-size:10px;color:#c9b3cb;text-decoration:none}
 .privacy-link:hover{text-decoration:underline}
@@ -94,7 +94,7 @@ transform:translate(-50%,-50%);animation:sparkle-fall 1.2s ease-out forwards}
 <p><a href="https://www.youtube.com/@kariyamiyu">→ YouTube @kariyamiyu</a></p>
 
 <h2 id="profile">＊ プロフィール ＊</h2>
-<p>名前：刈谷みゆ<br>好きなもの：動画づくり、VJ、ゆめかわ背景<br>声：VOICEVOX（雨晴はう）<br>ひとこと：作ったものを見せる場所です♪ よろしくね☆</p>
+<p>名前：刈谷みゆ<br>好きなもの：動画づくり、VJ、ゆめかわ背景<br>声：VOICEVOX（雨晴はう）<br>ひとこと：作ったものの置き場です♪ <span style="white-space:nowrap">よろしくね☆</span></p>
 
 <h2 id="link">＊ リンク集 ＊</h2>
 <p><a href="https://sozaibu.booth.pm/">BOOTH「素材部」</a><br>VJループ素材・配信背景パックなど<br>
