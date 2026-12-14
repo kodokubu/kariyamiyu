@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EQグリッドVJ</title>
+<style>
+  html,body{margin:0;padding:0;background:#080812;height:100%;}
+  body{font-family:sans-serif;overflow:hidden;}
+  #stage{position:relative;width:100vw;height:100dvh;background:#080812;}
+  canvas{display:block;width:100%;height:100%;-webkit-tap-highlight-color:transparent;}
+  #panel{
+    position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;
+    max-width:calc(100vw - 16px);box-sizing:border-box;
+    padding:8px 12px;border-radius:18px;
+    background:rgba(10,8,24,.62);color:#eee;font-size:13px;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    opacity:1;transition:opacity .6s ease;user-select:none;-webkit-user-select:none;
+  }
+  body.idle #panel{opacity:.12;}
+  body.idle #backlink{opacity:.12;}
+  body.idle{cursor:none;}
+  #backlink{
+    position:absolute;left:12px;top:12px;z-index:3;
+    padding:8px 12px;border-radius:999px;
+    background:rgba(10,8,24,.62);color:#eee;font-size:13px;text-decoration:none;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    transition:opacity .6s ease;-webkit-tap-highlight-color:transparent;
+  }
+  #panel button,#panel label.filebtn{
+    appearance:none;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);
+    color:#eee;font-size:13px;line-height:1;padding:0 12px;min-height:40px;border-radius:999px;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+    display:inline-flex;align-items:center;
+  }
+  #panel button:active,#panel label.filebtn:active{background:rgba(255,255,255,.25);}
+  #panel button[aria-pressed="true"]{background:#eee;color:#111;border-color:#eee;}
+  #panel button:disabled{opacity:.4;cursor:default;}
+  #panel .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;flex-basis:100%;}
+  #panel .group{display:flex;align-items:center;gap:4px;}
+  #panel .label{opacity:.75;letter-spacing:.05em;}
+  #seek{width:min(220px,52vw);min-height:40px;accent-color:#ff8fbf;}
+  #gain{width:80px;min-height:40px;accent-color:#ff8fbf;}
+  #time{font-variant-numeric:tabular-nums;opacity:.85;min-width:6.5em;text-align:center;}
+  #fname{max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85;}
+  #hint{
+    position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:2;
+    color:#ffd3e8;font-size:16px;text-align:center;line-height:1.9;pointer-events:none;
+    text-shadow:0 0 12px rgba(255,90,160,.8),0 1px 2px #000;padding:0 16px;
+  }
+  #hint small{font-size:12px;color:#cfc4e8;}
+  body.dragover #stage{outline:3px dashed #ff8fbf;outline-offset:-10px;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hint">＊ EQグリッドVJ ＊<br>音楽ファイルを選ぶと、ドットが踊るよ♪<br>
+  <small>ファイルはこの端末の中だけで再生されます<br>iPhoneの方はマナーモード（消音）を解除してね♪</small></div>
+  <a id="backlink" href="./">← ホムペ</a>
+  <div id="panel">
+    <div class="row">
+      <label class="filebtn" for="file">♪ ファイルを選ぶ</label>
+      <input id="file" type="file" accept="audio/*" hidden>
+      <span id="fname"></span>
+      <button id="playBtn" type="button" disabled>▶ 再生</button>
+      <span class="group">
+        <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="シーク" disabled>
+        <span id="time">0:00 / 0:00</span>
+      </span>
+      <button id="loopBtn" type="button" aria-pressed="false" title="曲を繰り返し再生します">再生ループ</button>
+    </div>
+    <div class="row">
+      <span class="group" role="group" aria-label="レイアウト">
+        <span class="label">配置</span>
+        <button type="button" data-layout="spiral" aria-pressed="true">スパイラル</button>
+        <button type="button" data-layout="shuffle" aria-pressed="false">シャッフル</button>
+        <button type="button" data-layout="normal" aria-pressed="false">ふつう</button>
+        <button id="reshuffle" type="button" title="配置を振り直す">⟳</button>
+      </span>
+      <span class="group">
+        <label class="label" for="gain">感度</label>
+        <input id="gain" type="range" min="40" max="220" value="115" step="1">
+      </span>
+      <button id="pulseBtn" type="button" aria-pressed="true" title="低音の拍に合わせて画面が少し脈打ちます（Pキーでも可）">拍動</button>
+      <button id="fsBtn" type="button">全画面</button>
+    </div>
+  </div>
+</div>
+<audio id="audio" preload="metadata"></audio>
+<script>
+(function(){
+'use strict';
+var canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+var audio=document.getElementById('audio');
+var fileInput=document.getElementById('file'),fname=document.getElementById('fname');
+var playBtn=document.getElementById('playBtn'),seek=document.getElementById('seek');
+var timeEl=document.getElementById('time'),hint=document.getElementById('hint');
+var gainEl=document.getElementById('gain'),loopBtn=document.getElementById('loopBtn');
+var fsBtn=document.getElementById('fsBtn'),reshuffleBtn=document.getElementById('reshuffle');
+var pulseBtn=document.getElementById('pulseBtn');
+
+/* 元スクリプト vj_eq_grid_shuffle.py のパラメータ */
+var THRESHOLD=0.35,GAMMA=1.6,DECAY=0.82; /* DECAYは30fps換算 */
+var TOTAL_CELLS=48*27;
+
+var cols=48,rows=27,perm=[],levels=[],smooth=[];
+var layout='spiral',seed=7;
+var actx=null,analyser=null,freqData=null,bandBins=[];
+var hasFile=false,seeking=false;
+/* 拍動：キック低域（40〜120Hz）の立ち上がりで拍を検出し、平面構成VJの拍ズーム（最大+3.5%）程度に軽く脈打つ */
+var pulseOn=true,pulse=0,kickAvg=0,kickPrev=0,kickValley=1,lastBeatAt=-1e9;
+
+function rand(){ /* seed付き簡易乱数（配置を安定させる） */
+  seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;
+}
+function buildGrid(){
+  var w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
+  var aspect=w/Math.max(1,h);
+  cols=Math.max(16,Math.round(Math.sqrt(TOTAL_CELLS*aspect)));
+  rows=Math.max(10,Math.round(TOTAL_CELLS/cols));
+  levels=new Float32Array(cols);smooth=new Float32Array(cols);colorCache={};
+  buildPerm();buildBands();
+}
+function buildPerm(){
+  var cells=[],c,r;
+  for(c=0;c<cols;c++)for(r=0;r<rows;r++)cells.push([c,r]);
+  perm=new Array(cells.length);
+  if(layout==='normal'){
+    for(var i=0;i<cells.length;i++)perm[i]=cells[i];
+  }else if(layout==='spiral'){
+    /* 低域=外側→高域=内側へ渦巻き配置（元スクリプトと同じ） */
+    var cx=cols/2,cy=rows/2;
+    var positions=cells.slice().sort(function(a,b){
+      var da=Math.pow((a[0]-cx)/(cols/2),2)+Math.pow((a[1]-cy)/(rows/2),2);
+      var db=Math.pow((b[0]-cx)/(cols/2),2)+Math.pow((b[1]-cy)/(rows/2),2);
+      return db-da;
+    });
+    var ordered=cells.slice().sort(function(a,b){return a[0]-b[0]||b[1]-a[1];});
+    var index={};
+    cells.forEach(function(cell,i){index[cell[0]+','+cell[1]]=i;});
+    ordered.forEach(function(cell,i){perm[index[cell[0]+','+cell[1]]]=positions[i];});
+  }else{ /* shuffle */
+    var shuffled=cells.slice();
+    for(var j=shuffled.length-1;j>0;j--){
+      var k=Math.floor(rand()*(j+1)),t=shuffled[j];shuffled[j]=shuffled[k];shuffled[k]=t;
+    }
+    perm=shuffled;
+  }
+}
+function buildBands(){
+  bandBins=[];
+  if(!analyser)return;
+  var nyquist=actx.sampleRate/2,binHz=nyquist/analyser.frequencyBinCount;
+  for(var i=0;i<cols;i++){
+    var lo=40*Math.pow(12000/40,i/cols),hi=40*Math.pow(12000/40,(i+1)/cols);
+    var a=Math.max(0,Math.floor(lo/binHz)),b=Math.min(analyser.frequencyBinCount-1,Math.max(a,Math.ceil(hi/binHz)-1));
+    bandBins.push([a,b]);
+  }
+}
+function ensureAudio(){
+  if(actx)return;
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  analyser=actx.createAnalyser();
+  analyser.fftSize=2048;
+  analyser.smoothingTimeConstant=0; /* スムージングは自前（立ち上がり速く減衰ゆっくり） */
+  analyser.minDecibels=-85;analyser.maxDecibels=-15;
+  freqData=new Uint8Array(analyser.frequencyBinCount);
+  var src=actx.createMediaElementSource(audio);
+  src.connect(analyser);analyser.connect(actx.destination);
+  buildBands();
+}
+function loadFile(file){
+  if(!file)return;
+  ensureAudio();
+  if(actx.state==='suspended')actx.resume();
+  if(audio.src)URL.revokeObjectURL(audio.src);
+  audio.src=URL.createObjectURL(file);
+  fname.textContent=file.name;
+  hasFile=true;hint.style.display='none';
+  playBtn.disabled=false;seek.disabled=false;
+  audio.play().catch(function(){});
+}
+fileInput.addEventListener('change',function(){loadFile(fileInput.files[0]);});
+['dragenter','dragover'].forEach(function(ev){
+  addEventListener(ev,function(e){e.preventDefault();document.body.classList.add('dragover');});
+});
+['dragleave','drop'].forEach(function(ev){
+  addEventListener(ev,function(e){e.preventDefault();document.body.classList.remove('dragover');});
+});
+addEventListener('drop',function(e){
+  var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+  if(f)loadFile(f);
+});
+
+playBtn.addEventListener('click',function(){
+  if(!hasFile)return;
+  ensureAudio();if(actx.state==='suspended')actx.resume();
+  if(audio.paused)audio.play().catch(function(){});else audio.pause();
+});
+audio.addEventListener('play',function(){playBtn.textContent='⏸ 一時停止';});
+audio.addEventListener('pause',function(){playBtn.textContent='▶ 再生';});
+audio.addEventListener('ended',function(){playBtn.textContent='▶ 再生';});
+function fmt(s){
+  if(!isFinite(s))s=0;s=Math.max(0,Math.floor(s));
+  return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);
+}
+audio.addEventListener('timeupdate',function(){
+  if(!seeking&&audio.duration)seek.value=Math.round(audio.currentTime/audio.duration*1000);
+  timeEl.textContent=fmt(audio.currentTime)+' / '+fmt(audio.duration);
+});
+audio.addEventListener('loadedmetadata',function(){
+  timeEl.textContent=fmt(0)+' / '+fmt(audio.duration);
+});
+seek.addEventListener('input',function(){
+  seeking=true;
+  if(audio.duration)timeEl.textContent=fmt(seek.value/1000*audio.duration)+' / '+fmt(audio.duration);
+});
+seek.addEventListener('change',function(){
+  if(audio.duration)audio.currentTime=seek.value/1000*audio.duration;
+  seeking=false;
+});
+loopBtn.addEventListener('click',function(){
+  audio.loop=!audio.loop;
+  loopBtn.setAttribute('aria-pressed',audio.loop?'true':'false');
+});
+pulseBtn.addEventListener('click',function(){
+  pulseOn=!pulseOn;
+  pulseBtn.setAttribute('aria-pressed',pulseOn?'true':'false');
+  if(!pulseOn)pulse=0;
+});
+document.querySelectorAll('[data-layout]').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    layout=btn.getAttribute('data-layout');
+    document.querySelectorAll('[data-layout]').forEach(function(b){
+      b.setAttribute('aria-pressed',b===btn?'true':'false');
+    });
+    buildPerm();
+  });
+});
+reshuffleBtn.addEventListener('click',function(){
+  seed=(Math.random()*0x7fffffff)|0;
+  if(layout!=='shuffle'){
+    layout='shuffle';
+    document.querySelectorAll('[data-layout]').forEach(function(b){
+      b.setAttribute('aria-pressed',b.getAttribute('data-layout')==='shuffle'?'true':'false');
+    });
+  }
+  buildPerm();
+});
+fsBtn.addEventListener('click',function(){
+  var el=document.getElementById('stage');
+  if(document.fullscreenElement)document.exitFullscreen();
+  else if(el.requestFullscreen)el.requestFullscreen();
+});
+addEventListener('keydown',function(e){
+  if(e.code==='Space'&&hasFile&&!/INPUT|BUTTON/.test(document.activeElement.tagName)){
+    e.preventDefault();playBtn.click();
+  }
+  if(e.key==='f'||e.key==='F')fsBtn.click();
+  if(e.key==='p'||e.key==='P')pulseBtn.click();
+});
+
+/* 操作がないとパネルを薄く（平面構成VJと同じ流儀） */
+var idleTimer=null;
+function poke(){
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer=setTimeout(function(){document.body.classList.add('idle');},3000);
+}
+['pointermove','pointerdown','touchstart','keydown'].forEach(function(ev){
+  addEventListener(ev,poke,{passive:true});
+});
+poke();
+
+function resize(){
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=Math.round(canvas.clientWidth*dpr);
+  canvas.height=Math.round(canvas.clientHeight*dpr);
+  buildGrid();
+}
+var resizeTimer=null;
+addEventListener('resize',function(){
+  clearTimeout(resizeTimer);resizeTimer=setTimeout(resize,120);
+});
+resize();
+
+function hsv(h,s,v){
+  var i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s),r,g,b;
+  switch(i%6){
+    case 0:r=v;g=t;b=p;break;case 1:r=q;g=v;b=p;break;case 2:r=p;g=v;b=t;break;
+    case 3:r=p;g=q;b=v;break;case 4:r=t;g=p;b=v;break;default:r=v;g=p;b=q;
+  }
+  return [r*255,g*255,b*255];
+}
+/* セルごとの色（帯域で色相一周：低音=赤紫→中音=緑→高音=青紫）をキャッシュ */
+var colorCache={};
+function cellColor(c,r,bright){
+  var key=c+','+r;
+  var base=colorCache[key];
+  if(!base){
+    var t=cols>1?c/(cols-1):0;
+    var hue=((0.85-0.85*t)%1+1)%1;
+    base=hsv(hue,0.75,0.45+0.55*(rows>1?r/(rows-1):0));
+    colorCache[key]=base;
+  }
+  return 'rgb('+((base[0]*bright)|0)+','+((base[1]*bright)|0)+','+((base[2]*bright)|0)+')';
+}
+
+var lastT=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
+  var gain=gainEl.value/100;
+  if(analyser&&hasFile&&!audio.paused){
+    analyser.getByteFrequencyData(freqData);
+    /* キック検出：40〜120Hzだけを見る。平均だけだと薄まるので最大値も混ぜる。
+       判定は「直前の谷からどれだけ跳ね上がったか」で行うので、
+       四つ打ちのように毎拍キックが来ても、谷→跳ね上がりの繰り返しで毎回反応する。
+       （以前は平均水準との比較が厳しく、平均がキックに追従してしまい時々しか出なかった） */
+    var binHz=(actx.sampleRate/2)/analyser.frequencyBinCount;
+    var bLo=Math.max(1,Math.round(40/binHz)),bHi=Math.min(freqData.length-1,Math.round(120/binHz));
+    var bSum=0,bMax=0;
+    for(var bi=bLo;bi<=bHi;bi++){bSum+=freqData[bi];if(freqData[bi]>bMax)bMax=freqData[bi];}
+    var kick=(0.55*(bSum/Math.max(1,bHi-bLo+1))+0.45*bMax)/255;
+    var flux=kick-kickPrev; /* このフレームでの立ち上がり量 */
+    if(kick<kickValley)kickValley=kick;
+    else kickValley+=(kick-kickValley)*Math.min(1,dt*0.6); /* 谷はゆっくり忘れる（持続低音での誤爆防止） */
+    if(pulseOn&&now-lastBeatAt>180&&kick>0.16&&
+       kick>kickValley*1.18+0.025&&kick>kickAvg&&
+       (flux>0.01||kick>kickValley*1.7)){
+      pulse=Math.min(1,0.75+(kick-kickValley)); /* 強いキックほど大きく */
+      lastBeatAt=now;
+      kickValley=kick; /* 次の拍は、ここから下がってまた跳ねたら */
+    }
+    kickAvg+=(kick-kickAvg)*Math.min(1,dt*0.9);
+    kickPrev=kick;
+    for(var i=0;i<cols;i++){
+      var range=bandBins[i],sum=0,n=0;
+      if(range){for(var b=range[0];b<=range[1];b++){sum+=freqData[b];n++;}}
+      var v=n?(sum/n)/255:0;
+      v=Math.min(1,v*gain);
+      v=Math.pow(Math.max(0,(v-THRESHOLD)/(1-THRESHOLD)),GAMMA);
+      levels[i]=v;
+    }
+  }else if(!hasFile){
+    /* ファイル未選択時は、うっすら波打つデモ表示 */
+    var t=now/1000;
+    for(var j=0;j<cols;j++){
+      levels[j]=0.16+0.13*Math.sin(t*1.4+j*0.35)*Math.sin(t*0.7+j*0.11);
+    }
+  }else{
+    for(var k=0;k<cols;k++)levels[k]=0;
+    kickValley=1;kickPrev=0; /* 一時停止明けに古い谷で誤爆しないよう初期化 */
+  }
+  var decay=Math.pow(DECAY,dt*30);
+  for(var m=0;m<cols;m++)smooth[m]=Math.max(levels[m],smooth[m]*decay);
+  pulse*=Math.exp(-dt*4.2); /* キックの瞬間に膨らんで、すぐ戻る */
+  if(pulse<0.001)pulse=0;
+
+  var W=canvas.width,H=canvas.height;
+  ctx.fillStyle='#080812';ctx.fillRect(0,0,W,H);
+  if(pulseOn&&pulse>0){
+    var pScale=1+0.032*Math.pow(pulse,1.2);
+    ctx.save();
+    ctx.translate(W/2,H/2);ctx.scale(pScale,pScale);ctx.translate(-W/2,-H/2);
+  }
+  var cw=W/cols,ch=H/rows;
+  var cell=Math.min(cw,ch),ox=(W-cell*cols)/2,oy=(H-cell*rows)/2;
+  var rad=Math.max(1,cell/2-2*(window.devicePixelRatio||1));
+  for(var c=0;c<cols;c++){
+    var hgt=smooth[c]*rows;
+    if(hgt<=0)continue;
+    for(var r=0;r<rows;r++){
+      if(r>=hgt)break;
+      var pos=perm[c*rows+r];if(!pos)continue;
+      var bright=0.55+0.45*Math.min(1,hgt-r);
+      ctx.fillStyle=cellColor(c,r,bright);
+      ctx.beginPath();
+      ctx.arc(ox+(pos[0]+0.5)*cell,oy+(rows-1-pos[1]+0.5)*cell,rad,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  if(pulseOn&&pulse>0)ctx.restore();
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
