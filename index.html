@@ -54,6 +54,9 @@ border:7px solid transparent;border-bottom-color:#ff8fbf;border-top:0}
 .miyu-bubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
 .privacy-link{font-size:10px;color:#c9b3cb;text-decoration:none}
 .privacy-link:hover{text-decoration:underline}
+/* 隠しリンク（掲示板の下の余白にぽつんと） */
+.secret-dot{display:inline-block;padding:6px 14px;font-size:16px;line-height:1;color:#c98bb0;text-decoration:none}
+.secret-dot:hover,.secret-dot:active{color:#e7549b;text-decoration:underline}
 /* マウス追従キラキラ（昔のホムペ風） */
 .sparkle{position:fixed;z-index:998;pointer-events:none;user-select:none;line-height:1;
 text-shadow:0 0 6px currentColor,0 0 2px #fff;
@@ -108,11 +111,12 @@ transform:translate(-50%,-50%);animation:sparkle-fall 1.2s ease-out forwards}
 <p class="small">※日記は気が向いたときに更新します</p>
 <h2 id="bbs">＊ 掲示板 ＊</h2>
 <p class="blink">☆工事中☆<br>もう少し待っててね♪<br><span class="small">足跡残してくれると嬉しいな♡</span></p>
+<p class="center" style="margin:18px 0 6px"><a class="secret-dot" href="secret.html" aria-label=".">.</a></p>
 
 </td></tr>
 <tr><td colspan="2" class="center small">
 <hr>
-当サイトはリンクフリーです♪ 相互リンク募集中☆<br>無断転載はご遠慮ください♡<br><a class="privacy-link" href="privacy.html">プライバシーポリシー</a> <a href="secret.html" aria-label="." style="color:#e9d3e2;text-decoration:none;font-size:10px">.</a>
+当サイトはリンクフリーです♪ 相互リンク募集中☆<br>無断転載はご遠慮ください♡<br><a class="privacy-link" href="privacy.html">プライバシーポリシー</a>
 </td></tr></table>
 </div><script>
 let n=+(localStorage.getItem('visit-count')||0)+1;
