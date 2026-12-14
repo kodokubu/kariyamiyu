@@ -53,6 +53,7 @@
       <label class="label" for="bpm">BPM</label>
       <input id="bpm" type="range" min="60" max="180" step="1" value="120" aria-label="テンポ（BPM）">
       <span id="bpmVal">120</span>
+      <button id="tapBtn" type="button" title="拍に合わせて押すとテンポが合います（Tキーでも可）">タップ</button>
     </span>
     <span class="group" role="group" aria-label="配色">
       <span class="label">配色</span>
@@ -129,6 +130,7 @@ const panel = document.getElementById("panel");
 const playBtn = document.getElementById("playBtn");
 const bpmInput = document.getElementById("bpm");
 const bpmVal = document.getElementById("bpmVal");
+const tapBtn = document.getElementById("tapBtn");
 const fullBtn = document.getElementById("fullBtn");
 const palBtns = [...document.querySelectorAll(".palBtn")];
 
@@ -195,9 +197,11 @@ function setPlaying(on){
 }
 playBtn.addEventListener("click", () => setPlaying(!playing));
 
-bpmInput.addEventListener("input", () => {
+function setBpm(newBpm){
+  newBpm = Math.min(180, Math.max(60, Math.round(newBpm)));
   const oldBeatMs = 60000 / bpm;
-  bpm = Number(bpmInput.value);
+  bpm = newBpm;
+  bpmInput.value = bpm;
   bpmVal.textContent = bpm;
   const newBeatMs = 60000 / bpm;
   // 拍の途中でも位相（進み具合）を保ったままテンポだけ変える
@@ -207,6 +211,33 @@ bpmInput.addEventListener("input", () => {
   } else {
     remainingMs = Math.min(1, remainingMs / oldBeatMs) * newBeatMs;
   }
+}
+bpmInput.addEventListener("input", () => setBpm(Number(bpmInput.value)));
+
+// ---- タップテンポ ----
+// 拍に合わせて押す間隔（直近最大5区間の平均）からBPMを計算して反映する。
+// 2秒以上空いたら打ち直しとしてリセット。
+let tapTimes = [];
+function handleTap(){
+  const now = performance.now();
+  if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2000)
+    tapTimes = [];
+  tapTimes.push(now);
+  if (tapTimes.length > 6) tapTimes.shift();
+  if (tapTimes.length >= 2){
+    const avgMs = (tapTimes[tapTimes.length - 1] - tapTimes[0]) / (tapTimes.length - 1);
+    setBpm(60000 / avgMs);
+  }
+}
+// 押した瞬間（pointerdown）で計る。キーボードでボタンを押した場合の
+// click も拾うが、pointerdown 直後の click は二重に数えない。
+let lastTapPointerAt = 0;
+tapBtn.addEventListener("pointerdown", () => {
+  lastTapPointerAt = performance.now();
+  handleTap();
+});
+tapBtn.addEventListener("click", () => {
+  if (performance.now() - lastTapPointerAt > 300) handleTap();
 });
 
 // ---- 配色切替 ----
@@ -267,6 +298,8 @@ window.addEventListener("keydown", e => {
     setPlaying(!playing);
   } else if (e.key === "f" || e.key === "F"){
     toggleFullscreen();
+  } else if ((e.key === "t" || e.key === "T") && !e.repeat){
+    handleTap();
   }
 });
 
