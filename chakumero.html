@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>☆着メロコーナー☆ 刈谷みゆのホムペ</title>
+<style>
+body{margin:0;background:#ffe6f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Ctext x='4' y='22' font-size='16' fill='%23ffb7d5'%3E%E2%98%86%3C/text%3E%3C/svg%3E");color:#5a3a5e;font-family:"MS PGothic","Hiragino Maru Gothic ProN",sans-serif;font-size:13px}
+.wrap{max-width:360px;margin:0 auto;padding:10px;filter:contrast(1.04) saturate(1.06) brightness(1.01)}
+table.frame{width:100%;table-layout:fixed;border:3px double #ff8fbf;background:#fffafc;border-collapse:separate}
+td{padding:10px;vertical-align:top;text-align:center}
+h1{text-align:center;font-size:24px;color:#e7549b;text-shadow:2px 2px 0 #ffd3e8;margin:8px 0}
+.marquee{background:#fff0f7;border:1px dashed #ff8fbf;color:#c2437f;padding:4px 0;overflow:hidden;white-space:nowrap}
+.marquee span{display:inline-block;padding-left:100%;animation:mq 18s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+.center{text-align:center}.small{font-size:12px;color:#9a7a9e}
+h2{text-align:center;font-size:18px;color:#fff;background:linear-gradient(90deg,#ff8fbf,#c9b8ff);padding:4px 10px;margin:14px 0 8px}
+button{background:#ffe6f2;border:2px outset #ffb7d5;padding:4px 14px;cursor:pointer;font-family:inherit;color:#5a3a5e}
+button:active{border-style:inset}
+.blink{animation:bl 1s steps(2) infinite;color:#e7549b;font-weight:bold}
+@keyframes bl{50%{opacity:0}}
+hr{border:0;border-top:1px dashed #ff8fbf}
+.song{border:1px dashed #ff8fbf;background:#fff0f7;margin:10px 0;padding:8px 6px}
+.song .title{font-weight:bold;color:#c2437f;font-size:15px}
+.song .desc{font-size:12px;color:#9a7a9e;margin:3px 0 6px}
+.song.playing{background:#ffe0ef;border:2px solid #e7549b}
+.song .now{display:none}
+.song.playing .now{display:inline}
+a{color:#c2437f}
+/* ガラケー液晶の荒さ演出（トップページと同様） */
+body{text-shadow:0 0 1px rgba(231,84,155,.18)}
+img{image-rendering:pixelated}
+body::before{content:"";position:fixed;inset:0;z-index:999;pointer-events:none;
+background:
+repeating-linear-gradient(0deg,rgba(70,30,70,.055) 0 1px,transparent 1px 3px),
+repeating-linear-gradient(90deg,rgba(255,90,140,.028) 0 1px,rgba(90,200,255,.028) 1px 2px,transparent 2px 3px)}
+body::after{content:"";position:fixed;inset:0;z-index:1000;pointer-events:none;
+background:radial-gradient(ellipse at center,transparent 62%,rgba(120,60,110,.10) 100%)}
+</style></head><body><div class="wrap">
+<table class="frame"><tr><td>
+<div class="marquee"><span>＊＊＊ 着メロコーナーへようこそ ♪ ピコピコ鳴らして遊んでね ＊ 全曲オリジナルです ＊＊＊</span></div>
+<h1>☆着メロ<br>コーナー☆</h1>
+<p class="center">♪☆♪☆♪☆♪☆♪☆♪☆♪<br>
+ガラケー時代のピコピコ音で<br>作った着メロを置いてます♪<br>
+<span class="small">※音が出ます。再生ボタンを押してね<br>
+※iPhoneの方はマナーモード（消音）を<br>解除してね♪</span></p>
+
+<h2>＊ 着メロ一覧 ＊</h2>
+<div id="list"></div>
+
+<p class="center small">曲はループ再生します。<br>止めるときは停止ボタンを押してね♪</p>
+<hr>
+<p class="center"><a href="./">← ホムペ</a></p>
+</td></tr></table>
+</div>
+<script>
+// オリジナル着メロ集（全曲書き下ろし）
+// 音符データ: [MIDIノート番号, 長さ(拍)] 0=休符
+// lead=主旋律 / harm=ハモリ / bass=ベース（同時発音は最大3音）
+const SONGS=[
+{title:"星空メール",desc:"キラキラ系・定番の着信音♪",bpm:132,
+ lead:[[88,.5],[91,.5],[96,1],[91,.5],[93,.5],[91,1],[88,.5],[86,.5],[84,1],[86,.5],[88,.5],[89,1],[88,.5],[86,.5],[84,2],[0,1]],
+ harm:[[76,.5],[79,.5],[84,1],[79,.5],[81,.5],[79,1],[76,.5],[74,.5],[72,1],[74,.5],[76,.5],[77,1],[76,.5],[74,.5],[72,2],[0,1]],
+ bass:[[60,1],[67,1],[60,1],[67,1],[65,1],[72,1],[67,1],[62,1],[60,1],[67,1],[60,2]]},
+{title:"放課後チャイム",desc:"のんびり夕方っぽい音色☆",bpm:96,
+ lead:[[81,1],[84,1],[86,1],[84,1],[81,2],[79,1],[77,1],[79,1],[81,1],[77,2],[0,1],[81,1],[84,1],[89,1],[88,1],[86,2],[84,1],[86,1],[84,3],[0,1]],
+ harm:[[77,1],[81,1],[82,1],[81,1],[77,2],[76,1],[74,1],[76,1],[77,1],[74,2],[0,1],[77,1],[81,1],[86,1],[84,1],[82,2],[81,1],[82,1],[81,3],[0,1]],
+ bass:[[53,2],[60,2],[58,2],[53,2],[55,2],[60,2],[53,2],[60,2],[58,2],[55,2],[53,4],[0,1]]},
+{title:"深夜の着信",desc:"ちょっと切ない夜のメール…",bpm:112,
+ lead:[[88,1],[87,.5],[88,.5],[91,1.5],[0,.5],[93,1],[91,.5],[88,.5],[86,1.5],[0,.5],[84,1],[86,.5],[88,.5],[86,1],[83,1],[84,2],[0,1]],
+ harm:[[76,1],[75,.5],[76,.5],[79,1.5],[0,.5],[81,1],[79,.5],[76,.5],[74,1.5],[0,.5],[72,1],[74,.5],[76,.5],[74,1],[71,1],[72,2],[0,1]],
+ bass:[[57,2],[64,2],[53,2],[60,2],[55,2],[62,2],[57,3]]},
+{title:"さくら色のメール",desc:"春っぽく明るいメロディ♡",bpm:120,
+ lead:[[86,.5],[90,.5],[93,1],[90,.5],[91,.5],[90,1],[86,.5],[85,.5],[86,1],[88,.5],[90,.5],[91,1],[90,.5],[88,.5],[86,2],[0,1]],
+ harm:[[78,.5],[81,.5],[86,1],[81,.5],[83,.5],[81,1],[78,.5],[76,.5],[78,1],[81,.5],[83,.5],[84,1],[83,.5],[81,.5],[78,2],[0,1]],
+ bass:[[62,1],[69,1],[62,1],[69,1],[59,1],[66,1],[62,1],[69,1],[55,1],[57,1],[62,2]]},
+{title:"雨上がりピコピコ",desc:"元気なアルペジオ系！",bpm:140,
+ lead:[[91,.25],[95,.25],[98,.25],[95,.25],[91,.25],[95,.25],[98,.5],[96,.5],[95,.5],[91,.25],[95,.25],[98,.25],[95,.25],[93,1],[91,.25],[88,.25],[91,.25],[95,.25],[91,1],[0,1]],
+ harm:[[79,.25],[83,.25],[86,.25],[83,.25],[79,.25],[83,.25],[86,.5],[84,.5],[83,.5],[79,.25],[83,.25],[86,.25],[83,.25],[81,1],[79,.25],[76,.25],[79,.25],[83,.25],[79,1],[0,1]],
+ bass:[[55,.5],[55,.5],[62,.5],[62,.5],[60,.5],[60,.5],[62,1],[55,.5],[55,.5],[62,.5],[62,.5],[57,1],[0,1]]}
+];
+
+let ctx=null, master=null, playing=-1, nodes=[], loopTimer=null;
+
+function ensureCtx(){
+  if(!ctx){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain(); master.gain.value=0.55;
+    // ガラケー着メロっぽく音を荒くする加工
+    // 1) ビットクラッシュ風：波形を階段状に量子化して粒感を出す
+    const crush=ctx.createWaveShaper();
+    const levels=20, curve=new Float32Array(1024);
+    for(let i=0;i<1024;i++){
+      const x=i/512-1;
+      curve[i]=Math.round(x*levels)/levels;
+    }
+    crush.curve=curve;
+    // 2) 帯域を狭める：低音と高音を削って小さいスピーカー感に
+    const hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=350;
+    const lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=4200;
+    const out=ctx.createGain(); out.gain.value=0.9;
+    master.connect(crush); crush.connect(hp); hp.connect(lp); lp.connect(out); out.connect(ctx.destination);
+  }
+  if(ctx.state==="suspended") ctx.resume();
+}
+function freq(m){return 440*Math.pow(2,(m-69)/12);}
+function note(m,start,dur,type,vol){
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.type=type; o.frequency.value=freq(m);
+  // 余韻を短く：音の終わりを早めに切り、アタック後は少し減衰させる
+  const t=start, end=start+Math.max(dur*0.82,0.04);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(vol,t+0.004);
+  g.gain.exponentialRampToValueAtTime(Math.max(vol*0.55,0.001),Math.max(t+0.01,end-0.015));
+  g.gain.linearRampToValueAtTime(0,end);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(end+0.02);
+  nodes.push(o);
+}
+function trackLen(tr){return tr.reduce((s,n)=>s+n[1],0);}
+function scheduleOnce(song,t0){
+  const beat=60/song.bpm;
+  const parts=[[song.lead,"square",0.16],[song.harm,"square",0.07],[song.bass,"triangle",0.14]];
+  for(const [tr,type,vol] of parts){
+    let t=t0;
+    for(const [m,d] of tr){
+      if(m>0) note(m,t,d*beat,type,vol);
+      t+=d*beat;
+    }
+  }
+  return Math.max(trackLen(song.lead),trackLen(song.harm),trackLen(song.bass))*beat;
+}
+function stopAll(){
+  if(loopTimer){clearTimeout(loopTimer);loopTimer=null;}
+  for(const o of nodes){try{o.stop();}catch(e){}}
+  nodes=[]; playing=-1; render();
+}
+function play(i){
+  ensureCtx();
+  if(playing===i){stopAll();return;}
+  stopAll();
+  playing=i; render();
+  const song=SONGS[i];
+  const loop=()=>{
+    if(playing!==i) return;
+    const dur=scheduleOnce(song,ctx.currentTime+0.06);
+    loopTimer=setTimeout(loop,dur*1000);
+  };
+  loop();
+}
+function render(){
+  document.querySelectorAll(".song").forEach((el,i)=>{
+    el.classList.toggle("playing",i===playing);
+    el.querySelector("button").textContent=(i===playing)?"■ 停止":"▶ 再生";
+  });
+}
+const list=document.getElementById("list");
+SONGS.forEach((s,i)=>{
+  const div=document.createElement("div"); div.className="song";
+  div.innerHTML='<span class="title">♪ '+s.title+'</span> <span class="now blink">再生中…</span>'+
+    '<div class="desc">'+s.desc+'</div>';
+  const b=document.createElement("button"); b.type="button"; b.textContent="▶ 再生";
+  b.addEventListener("click",()=>play(i));
+  div.appendChild(b);
+  list.appendChild(div);
+});
+</script></body></html>
