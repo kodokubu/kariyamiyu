@@ -24,6 +24,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"MS P
 <div id="bar">
 <input id="url" placeholder="YouTubeのアドレスを貼ってね♪">
 <button id="play">再生</button>
+<button id="sound">音量オン</button>
 </div>
 <script>
 function tick(){const d=new Date();
@@ -36,12 +37,15 @@ tick();setInterval(tick,1000);
 function vid(u){const m=u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);return m?m[1]:null}
 function play(){const id=vid(document.getElementById('url').value.trim());
  if(!id){alert('YouTubeのアドレスが読み取れなかったよ');return}
- document.getElementById('yt').src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&loop=1&playlist='+id+'&controls=0&rel=0';
+ document.getElementById('yt').src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&loop=1&playlist='+id+'&controls=0&rel=0&enablejsapi=1';
  localStorage.setItem('standby-yt',id);hideSoon();}
 document.getElementById('play').onclick=play;
+document.getElementById('sound').onclick=()=>{const f=document.getElementById('yt');
+ f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');
+ f.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[80]}),'*');};
 document.getElementById('url').addEventListener('keydown',e=>{if(e.key==='Enter')play()});
 let timer;function hideSoon(){clearTimeout(timer);timer=setTimeout(()=>document.getElementById('bar').classList.add('hide'),4000)}
 document.addEventListener('pointermove',()=>{document.getElementById('bar').classList.remove('hide');hideSoon()});
 const saved=localStorage.getItem('standby-yt');
-if(saved){document.getElementById('yt').src='https://www.youtube-nocookie.com/embed/'+saved+'?autoplay=1&mute=1&loop=1&playlist='+saved+'&controls=0&rel=0';hideSoon()}
+if(saved){document.getElementById('yt').src='https://www.youtube-nocookie.com/embed/'+saved+'?autoplay=1&mute=1&loop=1&playlist='+saved+'&controls=0&rel=0&enablejsapi=1';hideSoon()}
 </script></body></html>
