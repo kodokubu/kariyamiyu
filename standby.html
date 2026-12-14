@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>☆待受☆ 刈谷みゆ</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"MS PGothic",sans-serif}
+#yt{position:fixed;inset:0;width:100%;height:100%;border:0}
+#filter{position:fixed;inset:0;pointer-events:none;background:rgba(10,5,20,.45)}
+#scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px);animation:scanmove 9s linear infinite}
+@keyframes scanmove{from{background-position:0 0}to{background-position:0 120px}}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.75) 100%)}
+#clock{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:#fff;text-shadow:0 0 18px rgba(255,150,200,.9),2px 0 rgba(255,0,80,.5),-2px 0 rgba(0,200,255,.5)}
+#time{font-size:min(18vw,140px);font-weight:bold;letter-spacing:.04em;line-height:1}
+#date{font-size:min(5vw,28px);margin-top:10px;letter-spacing:.2em}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:10px;background:rgba(0,0,0,.55);transition:opacity .6s}
+#bar.hide{opacity:0;pointer-events:none}
+#url{flex:1;padding:8px;font-size:14px;border:1px solid #ff8fbf;background:#fffafc;color:#5a3a5e}
+#bar button{background:#ffe6f2;border:2px outset #ffb7d5;padding:8px 16px;cursor:pointer;font-family:inherit}
+#back{position:fixed;top:10px;left:12px;color:#ffd3e8;font-size:13px;text-decoration:none;text-shadow:0 0 8px #000}
+</style></head><body>
+<iframe id="yt" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+<div id="filter"></div><div id="scan"></div><div id="vig"></div>
+<div id="clock"><div id="time">--:--</div><div id="date"></div></div>
+<a id="back" href="index.html">← トップへ戻る</a>
+<div id="bar">
+<input id="url" placeholder="YouTubeのアドレスを貼ってね♪">
+<button id="play">再生</button>
+</div>
+<script>
+function tick(){const d=new Date();
+ const p=n=>String(n).padStart(2,'0');
+ document.getElementById('time').textContent=p(d.getHours())+':'+p(d.getMinutes());
+ const w=['日','月','火','水','木','金','土'][d.getDay()];
+ document.getElementById('date').textContent=(d.getMonth()+1)+'/'+d.getDate()+' ('+w+')';
+}
+tick();setInterval(tick,1000);
+function vid(u){const m=u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);return m?m[1]:null}
+function play(){const id=vid(document.getElementById('url').value.trim());
+ if(!id){alert('YouTubeのアドレスが読み取れなかったよ');return}
+ document.getElementById('yt').src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&loop=1&playlist='+id+'&controls=0&rel=0';
+ localStorage.setItem('standby-yt',id);hideSoon();}
+document.getElementById('play').onclick=play;
+document.getElementById('url').addEventListener('keydown',e=>{if(e.key==='Enter')play()});
+let timer;function hideSoon(){clearTimeout(timer);timer=setTimeout(()=>document.getElementById('bar').classList.add('hide'),4000)}
+document.addEventListener('pointermove',()=>{document.getElementById('bar').classList.remove('hide');hideSoon()});
+const saved=localStorage.getItem('standby-yt');
+if(saved){document.getElementById('yt').src='https://www.youtube-nocookie.com/embed/'+saved+'?autoplay=1&mute=1&loop=1&playlist='+saved+'&controls=0&rel=0';hideSoon()}
+</script></body></html>
