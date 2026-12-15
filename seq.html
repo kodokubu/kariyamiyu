@@ -83,6 +83,13 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 <button id="export" class="big" style="font-size:14px;padding:9px 22px">WAVで書き出す</button>
 <span class="small" id="expmsg"></span>
 </div>
+<div class="transport" style="margin-top:10px">
+<div class="ctl"><label>フィルター</label>
+<select id="ftype"><option value="none" selected>なし</option><option value="lowpass">ローパス</option><option value="highpass">ハイパス</option></select></div>
+<div class="ctl"><label>開始</label><input type="range" id="fstart" min="0" max="100" step="1"><span class="val" id="fstartv"></span></div>
+<div class="ctl"><label>終了</label><input type="range" id="fend" min="0" max="100" step="1"><span class="val" id="fendv"></span></div>
+</div>
+<p class="small" style="margin:8px 0 0">フィルターは書き出しの小節数をかけて、開始の周波数から終了の周波数へだんだん変化します。プレビュー再生でも同じ変化で確認できます（小節数ごとに繰り返します）。ローパスなら開始を高く・終了を低く、ハイパスなら開始を低く・終了を高くすると「だんだんかかる」感じになります。</p>
 <div id="dl"></div>
 </div>
 </main>
@@ -102,17 +109,18 @@ const noteName=m=>NOTE_NAMES[m%12]+(Math.floor(m/12)-1);
 const midiHz=m=>440*Math.pow(2,(m-69)/12);
 
 let bpm=122, swing=0, volume=0.8;
+let filterType="none", filterStart=16000, filterEnd=400; // フィルター変化（書き出し・プレビュー共通）
 const state={};   // drum: bool[16] / mel: midi or -1 [16]
 const muted={}, buffers={};  // buffers: 差し替えサンプル
 TRACKS.forEach(t=>{ state[t.id]=Array(STEPS).fill(t.type==="drum"?false:-1); muted[t.id]=false; });
 
 /* ---------- パターン ---------- */
 function setPattern(p){
-  TRACKS.forEach(t=>{ state[t.id]=Array(STEPS).fill(t.type==="drum"?false:-1); });
-  for(const id in p){
-    const t=TRACKS.find(x=>x.id===id);
-    p[id].forEach((v,i)=>{ if(i<STEPS) state[id][i]= t.type==="drum" ? !!v : v; });
-  }
+  TRACKS.forEach(t=>{
+    state[t.id]=Array(STEPS).fill(t.type==="drum"?false:-1);
+    const arr=p[t.id];
+    if(Array.isArray(arr)) arr.forEach((v,i)=>{ if(i<STEPS) state[t.id][i]= t.type==="drum" ? !!v : v; });
+  });
   refreshGrid();
 }
 const PRESETS={
@@ -198,13 +206,29 @@ function markStep(s){
 }
 
 /* ---------- 音作り（シンセ合成） ---------- */
-let actx=null, master=null, delaySend=null;
+let actx=null, master=null, delaySend=null, masterFilter=null;
+function applyFilterStatic(){
+  // 再生していないときのフィルター状態（開始周波数で止めておく）
+  if(!masterFilter) return;
+  const now=actx.currentTime;
+  masterFilter.frequency.cancelScheduledValues(now);
+  if(filterType==="none"){
+    masterFilter.type="lowpass";
+    masterFilter.frequency.setValueAtTime(20000,now);
+  }else{
+    masterFilter.type=filterType;
+    masterFilter.frequency.setValueAtTime(filterStart,now);
+  }
+}
 function ensureCtx(){
   if(actx) { if(actx.state==="suspended") actx.resume(); return actx; }
   actx=new (window.AudioContext||window.webkitAudioContext)();
   master=actx.createGain(); master.gain.value=volume;
+  masterFilter=actx.createBiquadFilter();
+  masterFilter.type="lowpass"; masterFilter.frequency.value=20000; masterFilter.Q.value=0.9;
   const comp=actx.createDynamicsCompressor();
-  master.connect(comp); comp.connect(actx.destination);
+  master.connect(masterFilter); masterFilter.connect(comp); comp.connect(actx.destination);
+  applyFilterStatic();
   // シンセ用の軽いディレイ
   delaySend=actx.createGain(); delaySend.gain.value=0.25;
   const dl=actx.createDelay(1); dl.delayTime.value=60/bpm*0.75;
@@ -301,12 +325,22 @@ function preview(t,note){
 }
 
 /* ---------- 再生（先読みスケジューラ） ---------- */
-let playing=false, curStep=0, nextTime=0, timer=null;
+let playing=false, curStep=0, nextTime=0, timer=null, sweepPos=0;
 const stepQueue=[]; // {step,time} 表示用
 const stepDur=()=>60/bpm/4;
+const sweepBars=()=>{ const el=document.getElementById("bars"); return el?+el.value:4; };
 function scheduler(){
   while(nextTime < actx.currentTime + 0.12){
     const t = nextTime + (curStep%2===1 ? swing/100*stepDur() : 0);
+    // フィルター変化：書き出しの小節数を1周期として開始→終了へ
+    if(masterFilter && filterType!=="none" && sweepPos===0){
+      const cycleDur=stepDur()*STEPS*sweepBars();
+      masterFilter.type=filterType;
+      masterFilter.frequency.cancelScheduledValues(t);
+      masterFilter.frequency.setValueAtTime(filterStart,t);
+      masterFilter.frequency.exponentialRampToValueAtTime(Math.max(20,filterEnd),t+cycleDur);
+    }
+    sweepPos=(sweepPos+1)%(STEPS*sweepBars());
     scheduleStep(actx,master,delaySend,curStep,t);
     stepQueue.push({step:curStep,time:t});
     nextTime += stepDur();
@@ -324,7 +358,7 @@ function drawLoop(){
 const playBtn=document.getElementById("play");
 function startPlay(){
   ensureCtx();
-  playing=true; curStep=0; stepQueue.length=0;
+  playing=true; curStep=0; sweepPos=0; stepQueue.length=0;
   nextTime=actx.currentTime+0.06;
   timer=setInterval(scheduler,25); scheduler();
   requestAnimationFrame(drawLoop);
@@ -333,6 +367,7 @@ function startPlay(){
 function stopPlay(){
   playing=false;
   clearInterval(timer); stepQueue.length=0;
+  applyFilterStatic();
   markStep(-1);
   playBtn.textContent="▶ 再生";
 }
@@ -348,6 +383,25 @@ const $=id=>document.getElementById(id);
 $("bpm").oninput=e=>{ bpm=+e.target.value; $("bpmv").textContent=bpm; };
 $("swing").oninput=e=>{ swing=+e.target.value; $("swingv").textContent=swing+"%"; };
 $("vol").oninput=e=>{ volume=+e.target.value/100; $("volv").textContent=e.target.value; if(master) master.gain.value=volume; };
+/* フィルター変化の設定（スライダーは対数 40Hz〜18kHz） */
+const FMIN=40, FMAX=18000;
+const sliderToHz=v=>Math.round(FMIN*Math.pow(FMAX/FMIN,v/100));
+const hzToSlider=hz=>Math.round(100*Math.log(hz/FMIN)/Math.log(FMAX/FMIN));
+const fmtHz=hz=>hz>=1000?(hz/1000).toFixed(hz>=10000?0:1)+"kHz":hz+"Hz";
+function syncFilterUI(){
+  $("fstart").value=hzToSlider(filterStart); $("fstartv").textContent=fmtHz(filterStart);
+  $("fend").value=hzToSlider(filterEnd);     $("fendv").textContent=fmtHz(filterEnd);
+}
+function filterChanged(){
+  if(filterType==="none") applyFilterStatic();  // 変化の予約も取り消す
+  else if(playing){ sweepPos=0; }               // 次のステップから変化をやり直す
+  else applyFilterStatic();
+}
+$("ftype").onchange=e=>{ filterType=e.target.value; filterChanged(); };
+$("fstart").oninput=e=>{ filterStart=sliderToHz(+e.target.value); $("fstartv").textContent=fmtHz(filterStart); filterChanged(); };
+$("fend").oninput=e=>{ filterEnd=sliderToHz(+e.target.value); $("fendv").textContent=fmtHz(filterEnd); filterChanged(); };
+$("bars").onchange=()=>{ if(playing) sweepPos=0; };
+syncFilterUI();
 function applyPreset(name){
   const p=PRESETS[name];
   if(name!=="clear"){
@@ -403,7 +457,16 @@ $("export").onclick=async()=>{
     const oc=new OfflineAudioContext(2,Math.ceil(sr*dur),sr);
     const out=oc.createGain(); out.gain.value=volume;
     const comp=oc.createDynamicsCompressor();
-    out.connect(comp); comp.connect(oc.destination);
+    if(filterType!=="none"){
+      const flt=oc.createBiquadFilter();
+      flt.type=filterType; flt.Q.value=0.9;
+      flt.frequency.setValueAtTime(filterStart,0.05);
+      flt.frequency.exponentialRampToValueAtTime(Math.max(20,filterEnd),0.05+stepDur()*STEPS*bars);
+      out.connect(flt); flt.connect(comp);
+    }else{
+      out.connect(comp);
+    }
+    comp.connect(oc.destination);
     const send=oc.createGain(); send.gain.value=0.25;
     const dl=oc.createDelay(1); dl.delayTime.value=60/bpm*0.75;
     const fb=oc.createGain(); fb.gain.value=0.35;
