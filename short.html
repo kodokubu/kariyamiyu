@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>☆ショート動画メーカー☆ 刈谷みゆのホムペ</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<style>
+body{margin:0;background:#ffe6f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M0 64 L64 0 L64 16 L16 64 Z' fill='%23ffd3e8'/%3E%3Ctext x='8' y='24' font-size='14' fill='%23ffb7d5'%3E%E2%98%86%3C/text%3E%3Ctext x='40' y='56' font-size='11' fill='%23ffc7de'%3E%E2%99%A1%3C/text%3E%3C/svg%3E");color:#5a3a5e;font-family:"MS PGothic","Hiragino Maru Gothic ProN",sans-serif;font-size:13px}
+.wrap{max-width:360px;margin:0 auto;padding:10px;filter:contrast(1.04) saturate(1.06) brightness(1.01)}
+table.frame{width:100%;table-layout:fixed;border:3px double #ff8fbf;background:#fffafc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M0 64 L64 0 L64 16 L16 64 Z' fill='%23ffe9f4'/%3E%3Ctext x='8' y='24' font-size='14' fill='%23ffe0ef'%3E%E2%98%86%3C/text%3E%3Ctext x='40' y='56' font-size='11' fill='%23fff0f7'%3E%E2%99%A1%3C/text%3E%3C/svg%3E");border-collapse:separate}
+td{padding:10px;vertical-align:top;text-align:center}
+h1{text-align:center;font-size:24px;color:#e7549b;text-shadow:2px 2px 0 #ffd3e8;margin:8px 0}
+.marquee{background:#fff0f7;border:1px dashed #ff8fbf;color:#c2437f;padding:4px 0;overflow:hidden;white-space:nowrap}
+.marquee span{display:inline-block;padding-left:100%;animation:mq 18s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+.center{text-align:center}.small{font-size:12px;color:#9a7a9e}
+.kira{color:#e7549b;letter-spacing:1px}
+h2{text-align:center;font-size:17px;color:#fff;background:linear-gradient(90deg,#ff8fbf,#c9b8ff);padding:4px 10px;margin:14px 0 8px}
+button{background:#ffe6f2;border:2px outset #ffb7d5;padding:5px 12px;cursor:pointer;font-family:inherit;color:#5a3a5e;font-size:13px}
+button:active{border-style:inset}
+button:disabled{opacity:.45;cursor:default}
+button.sel{background:#e7549b;color:#fff;border-style:inset;font-weight:bold}
+button.big{font-size:15px;padding:8px 20px;font-weight:bold;color:#c2437f}
+a{color:#c2437f}
+hr{border:0;border-top:1px dashed #ff8fbf}
+#stage{position:relative;width:min(270px,80vw);margin:8px auto}
+#cv{width:100%;aspect-ratio:9/16;display:block;background:#2a1830;border:3px double #ff8fbf;box-sizing:border-box}
+#dropmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffd3e8;text-align:center;padding:16px;pointer-events:none;line-height:1.8}
+.row{margin:8px 0;text-align:left}
+.row label{display:block;font-weight:bold;color:#c2437f;margin-bottom:2px}
+.row .val{float:right;color:#9a7a9e;font-weight:normal}
+input[type=range]{width:100%;accent-color:#e7549b;margin:2px 0}
+textarea{width:100%;box-sizing:border-box;font-family:inherit;font-size:14px;border:2px inset #ffb7d5;background:#fff;padding:6px;color:#5a3a5e}
+.btnrow{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+#progwrap{display:none;margin:10px 0}
+#progbar{height:14px;border:2px inset #ffb7d5;background:#fff0f7}
+#progfill{height:100%;width:0;background:repeating-linear-gradient(45deg,#ff8fbf 0 10px,#ffb7d5 10px 20px)}
+#dl{display:none;margin:10px 0}
+#dl a{display:inline-block;background:#e7549b;color:#fff;font-weight:bold;padding:9px 22px;text-decoration:none;border:2px outset #ffb7d5}
+.blink{animation:bl 1s steps(2) infinite;color:#e7549b;font-weight:bold}
+@keyframes bl{50%{opacity:0}}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+body{text-shadow:0 0 1px rgba(231,84,155,.18)}
+body::before{content:"";position:fixed;inset:0;z-index:999;pointer-events:none;
+background:
+repeating-linear-gradient(0deg,rgba(70,30,70,.055) 0 1px,transparent 1px 3px),
+repeating-linear-gradient(90deg,rgba(255,90,140,.028) 0 1px,rgba(90,200,255,.028) 1px 2px,transparent 2px 3px)}
+body::after{content:"";position:fixed;inset:0;z-index:1000;pointer-events:none;
+background:radial-gradient(ellipse at center,transparent 62%,rgba(120,60,110,.10) 100%)}
+</style></head><body><div class="wrap">
+<table class="frame"><tr><td>
+<div class="marquee"><span>＊＊＊ ショート動画メーカーへようこそ ♪ 動画を選んで、切って、文字を入れて、書き出し ＊ ファイルは端末の中だけで処理します ＊＊＊</span></div>
+<h1>☆ショート動画<br>メーカー☆</h1>
+<p class="center"><span class="kira">⋆｡°✩₊˚.⋆ ⋆.˚₊✩°｡⋆</span><br>
+動画を縦型9:16の<br>ショート動画に仕上げます♪<br>
+<span class="small">※動画ファイルはどこにも送られません<br>
+※iPhoneの方はマナーモード（消音）を<br>解除してね♪</span></p>
+
+<fieldset id="controls">
+<h2>＊ 1. 動画を選ぶ ＊</h2>
+<div class="btnrow"><button type="button" id="pick" class="big">♪ 動画を選ぶ</button></div>
+<input type="file" id="file" accept="video/*" hidden>
+<p class="center small" id="fname">まだ選ばれていません（ドラッグ＆ドロップもOK）</p>
+
+<div id="stage">
+<canvas id="cv" width="720" height="1280"></canvas>
+<div id="dropmsg">ここにプレビューが<br>出ます☆<br><span class="small">動画をドロップしてもOK♪</span></div>
+</div>
+<div class="btnrow">
+<button type="button" id="play" disabled>▶ 再生</button>
+<span id="time" class="small" style="align-self:center">0:00 / 0:00</span>
+</div>
+
+<h2>＊ 2. 切り取る ＊</h2>
+<div class="row"><label>開始位置 <span class="val" id="startval">0:00</span></label>
+<input type="range" id="start" min="0" max="0" step="0.1" value="0" disabled></div>
+<div class="row"><label>終了位置 <span class="val" id="endval">0:00</span></label>
+<input type="range" id="end" min="0" max="0" step="0.1" value="0" disabled></div>
+<p class="center small" id="lenmsg">長さ：−</p>
+
+<h2>＊ 3. 縦型の合わせ方 ＊</h2>
+<div class="btnrow">
+<button type="button" id="modecrop" class="sel">中央切り抜き</button>
+<button type="button" id="modeblur">ぼかし背景</button>
+</div>
+<div class="row" id="posrow"><label>切り抜く横位置 <span class="val" id="posval">まんなか</span></label>
+<input type="range" id="posx" min="0" max="100" step="1" value="50"></div>
+
+<h2>＊ 4. 文字入れ ＊</h2>
+<textarea id="text" rows="2" placeholder="歌詞やテロップを入れてね♪（改行OK）"></textarea>
+<div class="row"><label>文字の大きさ <span class="val" id="sizeval"></span></label>
+<input type="range" id="tsize" min="28" max="110" step="2" value="56"></div>
+<div class="row"><label>文字の縦位置 <span class="val" id="yval"></span></label>
+<input type="range" id="ty" min="6" max="94" step="1" value="78"></div>
+<div class="btnrow" id="colors">
+<button type="button" data-c="#ffffff" class="sel">白</button>
+<button type="button" data-c="#ffb7d5">ピンク</button>
+<button type="button" data-c="#fff3a0">黄色</button>
+<button type="button" data-c="#bfe9ff">水色</button>
+</div>
+
+<h2>＊ 5. 仕上げ ＊</h2>
+<div class="btnrow">
+<button type="button" id="tv" class="sel">アナログテレビ風 ON</button>
+</div>
+<div class="row"><label>音量 <span class="val" id="volval">100%</span></label>
+<input type="range" id="vol" min="0" max="150" step="5" value="100"></div>
+
+<h2>＊ 6. 書き出し ＊</h2>
+<div class="btnrow"><button type="button" id="export" class="big" disabled>● 書き出す</button></div>
+<p class="center small">書き出しは、動画を再生しながら録るので<br>切り取った長さぶん時間がかかります。<br>60秒くらいまでがおすすめです♪</p>
+</fieldset>
+
+<div id="progwrap">
+<p class="center"><span class="blink">●</span> 書き出し中… <span id="progtext">0%</span></p>
+<div id="progbar"><div id="progfill"></div></div>
+<div class="btnrow"><button type="button" id="cancel">やめる</button></div>
+</div>
+<div id="dl" class="center">
+<p>できました☆</p>
+<a id="dllink" href="#" download="short.mp4">↓ 保存する</a>
+<p class="small" id="dlname"></p>
+</div>
+<p class="center small" id="note"></p>
+<hr>
+<p class="center"><a href="./">← ホムペ</a></p>
+</td></tr></table>
+</div>
+<video id="vid" playsinline webkit-playsinline preload="auto" style="display:none"></video>
+<script>
+"use strict";
+const W=720,H=1280;
+const $=id=>document.getElementById(id);
+const cv=$("cv"),ctx=cv.getContext("2d");
+const off=document.createElement("canvas");off.width=W;off.height=H;
+const octx=off.getContext("2d");
+const vid=$("vid");
+let hasFile=false,duration=0,mode="crop",tvOn=true,textColor="#ffffff";
+let exporting=false,recorder=null,recChunks=[],recMime="",cancelled=false;
+let actx=null,gainNode=null,recDest=null,srcNode=null;
+let objUrl=null,dlUrl=null;
+
+function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function trimStart(){return parseFloat($("start").value)||0;}
+function trimEnd(){return parseFloat($("end").value)||0;}
+
+/* ---------- 音声グラフ（音量調整＋書き出し用） ---------- */
+function ensureAudio(){
+  if(actx)return;
+  try{
+    actx=new (window.AudioContext||window.webkitAudioContext)();
+    srcNode=actx.createMediaElementSource(vid);
+    gainNode=actx.createGain();
+    gainNode.gain.value=parseFloat($("vol").value)/100;
+    recDest=actx.createMediaStreamDestination();
+    srcNode.connect(gainNode);
+    gainNode.connect(actx.destination);
+    gainNode.connect(recDest);
+    vid.volume=1;
+  }catch(e){actx=null;}
+  if(actx&&actx.state==="suspended")actx.resume();
+}
+
+/* ---------- ファイル読み込み ---------- */
+$("pick").addEventListener("click",()=>$("file").click());
+$("file").addEventListener("change",e=>{if(e.target.files[0])loadFile(e.target.files[0]);});
+const stage=$("stage");
+["dragover","dragenter"].forEach(ev=>stage.addEventListener(ev,e=>{e.preventDefault();}));
+stage.addEventListener("drop",e=>{
+  e.preventDefault();
+  const f=e.dataTransfer.files&&e.dataTransfer.files[0];
+  if(f)loadFile(f);
+});
+function loadFile(f){
+  if(objUrl)URL.revokeObjectURL(objUrl);
+  objUrl=URL.createObjectURL(f);
+  vid.src=objUrl;
+  $("fname").textContent=f.name;
+  $("note").textContent="";
+  $("dl").style.display="none";
+  vid.onloadedmetadata=()=>{
+    duration=isFinite(vid.duration)?vid.duration:0;
+    hasFile=true;
+    $("dropmsg").style.display="none";
+    const st=$("start"),en=$("end");
+    st.max=en.max=duration;st.value=0;
+    en.value=Math.min(duration,60);
+    st.disabled=en.disabled=false;
+    $("play").disabled=false;
+    $("export").disabled=!recSupported();
+    if(!recSupported())$("note").textContent="このブラウザは書き出しに対応していません…";
+    updateTrimLabels();
+    vid.currentTime=0;
+  };
+  vid.onerror=()=>{$("note").textContent="この動画は読み込めませんでした…別のファイルで試してね";};
+}
+
+/* ---------- 切り取り ---------- */
+function updateTrimLabels(){
+  $("startval").textContent=fmt(trimStart());
+  $("endval").textContent=fmt(trimEnd());
+  const len=trimEnd()-trimStart();
+  $("lenmsg").textContent="長さ："+len.toFixed(1)+"秒"+(len>60?"（60秒を超えると書き出しに時間がかかります）":"");
+}
+$("start").addEventListener("input",()=>{
+  if(trimStart()>trimEnd()-0.5)$("start").value=Math.max(0,trimEnd()-0.5);
+  updateTrimLabels();
+  if(!exporting)vid.currentTime=trimStart();
+});
+$("end").addEventListener("input",()=>{
+  if(trimEnd()<trimStart()+0.5)$("end").value=Math.min(duration,trimStart()+0.5);
+  updateTrimLabels();
+  if(!exporting)vid.currentTime=Math.max(trimStart(),trimEnd()-0.5);
+});
+
+/* ---------- 再生 ---------- */
+$("play").addEventListener("click",()=>{
+  if(!hasFile)return;
+  ensureAudio();
+  if(vid.paused){
+    if(vid.currentTime<trimStart()||vid.currentTime>=trimEnd()-0.05)vid.currentTime=trimStart();
+    vid.play().catch(()=>{});
+  }else vid.pause();
+});
+vid.addEventListener("play",()=>{$("play").textContent="■ 停止";});
+vid.addEventListener("pause",()=>{$("play").textContent="▶ 再生";});
+
+/* ---------- 合わせ方・文字・仕上げ ---------- */
+function setMode(m){
+  mode=m;
+  $("modecrop").classList.toggle("sel",m==="crop");
+  $("modeblur").classList.toggle("sel",m==="blur");
+  $("posrow").style.display=(m==="crop")?"":"none";
+}
+$("modecrop").addEventListener("click",()=>setMode("crop"));
+$("modeblur").addEventListener("click",()=>setMode("blur"));
+$("posx").addEventListener("input",()=>{
+  const v=parseInt($("posx").value,10);
+  $("posval").textContent=v<40?"ひだり寄り":v>60?"みぎ寄り":"まんなか";
+});
+$("tsize").addEventListener("input",()=>{$("sizeval").textContent=$("tsize").value;});
+$("ty").addEventListener("input",()=>{$("yval").textContent=$("ty").value+"%";});
+$("sizeval").textContent=$("tsize").value;
+$("yval").textContent=$("ty").value+"%";
+$("colors").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  textColor=b.dataset.c;
+  $("colors").querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x===b));
+});
+$("tv").addEventListener("click",()=>{
+  tvOn=!tvOn;
+  $("tv").classList.toggle("sel",tvOn);
+  $("tv").textContent="アナログテレビ風 "+(tvOn?"ON":"OFF");
+});
+$("vol").addEventListener("input",()=>{
+  const v=parseFloat($("vol").value);
+  $("volval").textContent=v+"%";
+  if(gainNode)gainNode.gain.value=v/100;
+  else vid.volume=Math.min(1,v/100);
+});
+
+/* ---------- 描画 ---------- */
+function drawCover(c,focusX){
+  const vw=vid.videoWidth,vh=vid.videoHeight;
+  const scale=Math.max(W/vw,H/vh);
+  const dw=vw*scale,dh=vh*scale;
+  const dx=(W-dw)*focusX,dy=(H-dh)/2;
+  c.drawImage(vid,dx,dy,dw,dh);
+}
+function drawContain(c){
+  const vw=vid.videoWidth,vh=vid.videoHeight;
+  const scale=Math.min(W/vw,H/vh);
+  const dw=vw*scale,dh=vh*scale;
+  c.drawImage(vid,(W-dw)/2,(H-dh)/2,dw,dh);
+}
+function renderBase(){
+  octx.fillStyle="#2a1830";octx.fillRect(0,0,W,H);
+  if(!hasFile||!vid.videoWidth)return;
+  if(mode==="crop"){
+    drawCover(octx,parseInt($("posx").value,10)/100);
+  }else{
+    octx.save();
+    try{octx.filter="blur(28px) brightness(0.75) saturate(1.2)";}catch(e){}
+    const vw=vid.videoWidth,vh=vid.videoHeight;
+    const scale=Math.max(W/vw,H/vh)*1.15;
+    octx.drawImage(vid,(W-vw*scale)/2,(H-vh*scale)/2,vw*scale,vh*scale);
+    octx.restore();
+    drawContain(octx);
+  }
+}
+/* 走査線パターン（使い回し） */
+const scanPat=(()=> {
+  const p=document.createElement("canvas");p.width=4;p.height=4;
+  const pc=p.getContext("2d");
+  pc.fillStyle="rgba(20,5,25,0.20)";pc.fillRect(0,3,4,1);
+  pc.fillStyle="rgba(255,255,255,0.045)";pc.fillRect(0,0,4,1);
+  return ctx.createPattern(p,"repeat");
+})();
+let frame=0;
+function render(){
+  frame++;
+  renderBase();
+  ctx.fillStyle="#2a1830";ctx.fillRect(0,0,W,H);
+  if(tvOn&&hasFile){
+    /* 色ずれ：左右にずらした薄いコピー */
+    ctx.save();
+    ctx.globalAlpha=0.28;ctx.globalCompositeOperation="lighter";
+    try{ctx.filter="hue-rotate(90deg) saturate(2)";}catch(e){}
+    ctx.drawImage(off,-4,0);
+    try{ctx.filter="hue-rotate(-90deg) saturate(2)";}catch(e){}
+    ctx.drawImage(off,4,0);
+    ctx.restore();
+    ctx.drawImage(off,0,0);
+    /* 弱めグリッチ：たまに横帯がずれる */
+    if(Math.random()<0.10){
+      const bands=1+Math.floor(Math.random()*3);
+      for(let i=0;i<bands;i++){
+        const y=Math.random()*H,h=8+Math.random()*36;
+        const dx=(Math.random()-0.5)*36;
+        ctx.drawImage(off,0,y,W,h,dx,y,W,h);
+      }
+    }
+    /* トラッキングバー */
+    const ty=((frame*2.2)%(H+240))-120;
+    const g=ctx.createLinearGradient(0,ty-50,0,ty+50);
+    g.addColorStop(0,"rgba(255,255,255,0)");
+    g.addColorStop(0.5,"rgba(255,255,255,0.07)");
+    g.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle=g;ctx.fillRect(0,ty-50,W,100);
+    /* 走査線＋ビネット＋ノイズ */
+    ctx.fillStyle=scanPat;ctx.fillRect(0,0,W,H);
+    const v=ctx.createRadialGradient(W/2,H/2,H*0.32,W/2,H/2,H*0.72);
+    v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(30,5,35,0.32)");
+    ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="rgba(255,255,255,0.5)";
+    for(let i=0;i<70;i++){
+      ctx.globalAlpha=Math.random()*0.16;
+      ctx.fillRect(Math.random()*W,Math.random()*H,2,2);
+    }
+    ctx.globalAlpha=1;
+  }else{
+    ctx.drawImage(off,0,0);
+  }
+  drawText();
+}
+function drawText(){
+  const raw=$("text").value.trim();
+  if(!raw)return;
+  const size=parseInt($("tsize").value,10);
+  ctx.font="bold "+size+"px 'Hiragino Maru Gothic ProN','MS PGothic',sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  /* 改行＋長すぎる行の折り返し */
+  const lines=[];
+  for(const part of raw.split("\n")){
+    let line="";
+    for(const ch of part){
+      if(ctx.measureText(line+ch).width>W-56&&line){lines.push(line);line=ch;}
+      else line+=ch;
+    }
+    lines.push(line);
+  }
+  const lh=size*1.28;
+  const cy=H*parseInt($("ty").value,10)/100;
+  const y0=cy-(lines.length-1)*lh/2;
+  ctx.lineJoin="round";
+  lines.forEach((line,i)=>{
+    const y=y0+i*lh;
+    ctx.strokeStyle="rgba(70,25,70,0.88)";
+    ctx.lineWidth=Math.max(4,size/7);
+    ctx.strokeText(line,W/2,y);
+    ctx.fillStyle=textColor;
+    ctx.fillText(line,W/2,y);
+  });
+}
+
+/* ---------- メインループ ---------- */
+function loop(){
+  requestAnimationFrame(loop);
+  if(hasFile){
+    const t=vid.currentTime;
+    $("time").textContent=fmt(Math.max(0,t-trimStart()))+" / "+fmt(trimEnd()-trimStart());
+    if(!vid.paused&&t>=trimEnd()-0.03){
+      if(exporting){finishExport();}
+      else{vid.currentTime=trimStart();}
+    }
+    if(exporting){
+      const p=Math.min(1,Math.max(0,(t-trimStart())/(trimEnd()-trimStart())));
+      $("progfill").style.width=(p*100).toFixed(1)+"%";
+      $("progtext").textContent=Math.round(p*100)+"%";
+    }
+  }
+  render();
+}
+requestAnimationFrame(loop);
+
+/* ---------- 書き出し ---------- */
+function recSupported(){return !!(window.MediaRecorder&&cv.captureStream);}
+function pickRecMime(){
+  /* mp4優先（汎用性のため）。対応していないブラウザではWebMへフォールバック */
+  const list=["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2",
+              "video/mp4;codecs=avc1","video/mp4",
+              "video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+  for(const m of list){if(MediaRecorder.isTypeSupported(m))return m;}
+  return "";
+}
+function seekTo(t){
+  return new Promise(res=>{
+    if(Math.abs(vid.currentTime-t)<0.05){res();return;}
+    const h=()=>{vid.removeEventListener("seeked",h);res();};
+    vid.addEventListener("seeked",h);
+    vid.currentTime=t;
+    setTimeout(res,1500);
+  });
+}
+$("export").addEventListener("click",async()=>{
+  if(!hasFile||exporting||!recSupported())return;
+  ensureAudio();
+  if(actx&&actx.state==="suspended")await actx.resume().catch(()=>{});
+  cancelled=false;
+  vid.pause();
+  await seekTo(trimStart());
+  try{
+    const stream=cv.captureStream(30);
+    if(recDest)recDest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    recMime=pickRecMime();
+    const opts={videoBitsPerSecond:8000000,audioBitsPerSecond:192000};
+    if(recMime)opts.mimeType=recMime;
+    recorder=new MediaRecorder(stream,opts);
+    if(recorder.mimeType)recMime=recorder.mimeType;
+  }catch(e){
+    $("note").textContent="書き出しを開始できませんでした…";
+    return;
+  }
+  recChunks=[];
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data);};
+  recorder.onstop=saveExport;
+  exporting=true;
+  $("controls").disabled=true;
+  $("progwrap").style.display="block";
+  $("dl").style.display="none";
+  $("note").textContent="";
+  recorder.start(500);
+  vid.play().catch(()=>{});
+});
+function finishExport(){
+  if(!exporting)return;
+  exporting=false;
+  vid.pause();
+  if(recorder&&recorder.state!=="inactive")recorder.stop();
+}
+$("cancel").addEventListener("click",()=>{
+  cancelled=true;
+  finishExport();
+});
+vid.addEventListener("ended",()=>{if(exporting)finishExport();});
+function saveExport(){
+  $("controls").disabled=false;
+  $("progwrap").style.display="none";
+  recorder=null;
+  if(cancelled){$("note").textContent="書き出しをやめました";return;}
+  if(!recChunks.length){$("note").textContent="書き出しに失敗しました…";return;}
+  const type=recMime||"video/webm";
+  const ext=type.indexOf("mp4")>=0?"mp4":"webm";
+  const blob=new Blob(recChunks,{type:type});
+  if(dlUrl)URL.revokeObjectURL(dlUrl);
+  dlUrl=URL.createObjectURL(blob);
+  const name="miyu-short."+ext;
+  const a=$("dllink");
+  a.href=dlUrl;a.download=name;
+  $("dlname").textContent=name+"（"+(blob.size/1048576).toFixed(1)+"MB）";
+  $("dl").style.display="block";
+}
+</script></body></html>
