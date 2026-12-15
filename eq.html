@@ -271,7 +271,10 @@ if(!recSupported()){
   recNote.hidden=false;
 }
 function pickRecMime(){
-  var list=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'];
+  /* mp4優先（汎用性のため）。対応していないブラウザではWebMへフォールバック */
+  var list=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2',
+            'video/mp4;codecs=avc1','video/mp4',
+            'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
   for(var i=0;i<list.length;i++){
     if(MediaRecorder.isTypeSupported(list[i]))return list[i];
   }
@@ -288,6 +291,7 @@ function startRecording(){
     var opts={videoBitsPerSecond:10000000,audioBitsPerSecond:192000};
     if(recMime)opts.mimeType=recMime;
     recorder=new MediaRecorder(stream,opts);
+    if(recorder.mimeType)recMime=recorder.mimeType; /* 実際に使われた形式に合わせる（拡張子判定用） */
   }catch(e){
     recorder=null;
     recNote.textContent='録画を開始できませんでした';
