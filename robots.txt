@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /secret
+
+Sitemap: https://kariyamiyu.pages.dev/sitemap.xml
