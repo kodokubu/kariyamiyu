@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>☆ドットみゆとおしゃべり☆ 刈谷みゆのホムペ</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<style>
+body{margin:0;background:#ffe6f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Ctext x='4' y='22' font-size='16' fill='%23ffb7d5'%3E%E2%98%86%3C/text%3E%3C/svg%3E");color:#5a3a5e;font-family:"MS PGothic","Hiragino Maru Gothic ProN",sans-serif;font-size:13px}
+.wrap{max-width:360px;margin:0 auto;padding:10px;filter:contrast(1.04) saturate(1.06) brightness(1.01)}
+table.frame{width:100%;table-layout:fixed;border:3px double #ff8fbf;background:#fffafc;border-collapse:separate}
+td{padding:10px;vertical-align:top;text-align:center}
+h1{text-align:center;font-size:24px;color:#e7549b;text-shadow:2px 2px 0 #ffd3e8;margin:8px 0}
+.marquee{background:#fff0f7;border:1px dashed #ff8fbf;color:#c2437f;padding:4px 0;overflow:hidden;white-space:nowrap}
+.marquee span{display:inline-block;padding-left:100%;animation:mq 18s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+.center{text-align:center}.small{font-size:12px;color:#9a7a9e}
+.kira{color:#e7549b;letter-spacing:1px}
+button{background:#ffe6f2;border:2px outset #ffb7d5;padding:4px 14px;cursor:pointer;font-family:inherit;color:#5a3a5e}
+button:active{border-style:inset}
+hr{border:0;border-top:1px dashed #ff8fbf}
+a{color:#c2437f}
+/* ステージ */
+.stage{position:relative;border:2px solid #ff8fbf;background:linear-gradient(180deg,#fff0f7 0%,#ffe0ef 70%,#ffd3e8 100%);padding:12px 8px 6px;overflow:hidden}
+.stage .floor{position:absolute;left:0;right:0;bottom:0;height:34px;background:repeating-linear-gradient(90deg,rgba(255,143,191,.25) 0 18px,rgba(255,255,255,.25) 18px 36px);border-top:2px dashed #ff8fbf}
+.bubble{position:relative;z-index:3;background:#fff;border:2px solid #e7549b;border-radius:14px;padding:10px 12px;min-height:64px;text-align:left;font-size:14px;line-height:1.6;box-shadow:2px 2px 0 #ffd3e8}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-8px;border:6px solid transparent;border-top:8px solid #e7549b}
+.bubble .name{color:#e7549b;font-weight:bold;font-size:12px}
+#talk{white-space:pre-wrap;word-break:break-word}
+#talk .cursor{color:#e7549b;animation:bl 0.8s steps(2) infinite}
+@keyframes bl{50%{opacity:0}}
+.miyu-box{position:relative;z-index:2;height:262px;display:flex;align-items:flex-end;justify-content:center}
+#miyu{width:208px;image-rendering:pixelated;cursor:pointer;animation:bob 2.6s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-0.6deg)}50%{transform:translateY(-7px) rotate(0.6deg)}}
+#miyu.hop{animation:hop .45s ease-out}
+@keyframes hop{0%{transform:translateY(0)}40%{transform:translateY(-26px) rotate(-2deg)}100%{transform:translateY(0)}}
+.spark{position:absolute;z-index:1;color:#ff8fbf;pointer-events:none;animation:floaty 3.4s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0);opacity:.55}50%{transform:translateY(-12px);opacity:1}}
+.heart{position:absolute;z-index:4;color:#e7549b;font-size:18px;pointer-events:none;animation:rise 1.1s ease-out forwards}
+@keyframes rise{to{transform:translateY(-64px);opacity:0}}
+.choices{margin:12px 0 4px;display:flex;flex-direction:column;gap:8px;min-height:118px}
+.choices button{font-size:14px;padding:8px 10px;border-radius:999px;background:#fff0f7;box-shadow:2px 2px 0 #ffd3e8}
+.choices button:hover{background:#ffe0ef}
+.choices button.link{background:#eef6ff;border-color:#a8c8ff;color:#3a5a8e}
+.log{margin-top:10px;text-align:left;font-size:12px;color:#9a7a9e;max-height:96px;overflow-y:auto;border:1px dashed #ffb7d5;background:#fff7fb;padding:6px 8px;line-height:1.7}
+.log b{color:#c2437f}
+/* ガラケー液晶の荒さ演出（トップページと同様） */
+body{text-shadow:0 0 1px rgba(231,84,155,.18)}
+img{image-rendering:pixelated}
+body::before{content:"";position:fixed;inset:0;z-index:999;pointer-events:none;
+background:
+repeating-linear-gradient(0deg,rgba(70,30,70,.055) 0 1px,transparent 1px 3px),
+repeating-linear-gradient(90deg,rgba(255,90,140,.028) 0 1px,rgba(90,200,255,.028) 1px 2px,transparent 2px 3px)}
+body::after{content:"";position:fixed;inset:0;z-index:1000;pointer-events:none;
+background:radial-gradient(ellipse at center,transparent 62%,rgba(120,60,110,.10) 100%)}
+@media (prefers-reduced-motion:reduce){
+  #miyu,.spark,.marquee span{animation:none}
+}
+</style></head><body><div class="wrap">
+<table class="frame"><tr><td>
+<div class="marquee"><span>＊＊＊ ドットみゆとおしゃべり ♪ 選択肢を選んで話しかけてね ＊ ときどき瞬きします ＊＊＊</span></div>
+<h1>☆ドットみゆと<br>おしゃべり☆</h1>
+<p class="center kira">⋆｡°✩₊˚.⋆ ⋆.˚₊✩°｡⋆</p>
+
+<div class="stage" id="stage">
+  <div class="bubble"><span class="name">みゆ</span><br><span id="talk"></span></div>
+  <div class="miyu-box"><img id="miyu" alt="ドット絵のみゆ" title="タップしてね♪" src="data:image/png;base64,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"></div>
+  <div class="floor"></div>
+</div>
+
+<div class="choices" id="choices"></div>
+
+<div class="log" id="log" aria-label="おしゃべりの記録"></div>
+<p class="center small">※みゆをタップすると、なにか言います♪</p>
+<hr>
+<p class="center"><a href="./">← ホムペ</a></p>
+</td></tr></table>
+</div>
+<script>
+const IMG_OPEN="data:image/png;base64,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";
+const IMG_BLINK="data:image/png;base64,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";
+const miyu=document.getElementById("miyu");
+const talkEl=document.getElementById("talk");
+const choicesEl=document.getElementById("choices");
+const logEl=document.getElementById("log");
+const stage=document.getElementById("stage");
+const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* キラキラを散らす */
+["✩","☆","♡","♪","✿","★"].forEach(function(ch,i){
+  const s=document.createElement("span");s.className="spark";s.textContent=ch;
+  s.style.left=(6+i*16)+"%";s.style.top=(118+(i%3)*52)+"px";
+  s.style.fontSize=(13+(i%3)*5)+"px";s.style.animationDelay=(i*0.45)+"s";
+  stage.appendChild(s);
+});
+
+/* 瞬き */
+(function blink(){
+  setTimeout(function(){
+    miyu.src=IMG_BLINK;
+    setTimeout(function(){miyu.src=IMG_OPEN;blink();},150);
+  },2200+Math.random()*3200);
+})();
+
+/* 会話データ（完全静的・分岐） */
+const NODES={
+menu:{text:"なにをお話ししようか？\n選んでね♪",choices:[
+  {label:"ホムペの案内をして",next:"guide"},
+  {label:"今日の気分は？",next:"mood"},
+  {label:"好きなもの教えて",next:"like"}]},
+guide:{text:"ここは「刈谷みゆのホムペ」♪\n作ったものの置き場だよ。\n歌詞画メーカーとか、着メロとか、\nVJっぽいものが置いてあるの☆",choices:[
+  {label:"おすすめは？",next:"osusume"},
+  {label:"遊びに行きたい",next:"play"},
+  {label:"メニューに戻る",next:"menu"}]},
+osusume:{text:"うーん、まずは歌詞画メーカーかな♪\n好きな歌詞を入れて、\nかわいい画像が作れるよ。\n背景の「紙」と「空」は\nガラケー風の画質にしてあるの♡",choices:[
+  {label:"歌詞画メーカーへ行く",href:"lyric-maker.html"},
+  {label:"ほかの遊びも見たい",next:"play"},
+  {label:"メニューに戻る",next:"menu"}]},
+play:{text:"どこで遊ぶ？\nみゆのおすすめ順だよ♪",choices:[
+  {label:"♪ 着メロコーナー",href:"chakumero.html"},
+  {label:"☆ 歌詞画メーカー",href:"lyric-maker.html"},
+  {label:"もっとある？",next:"play2"}]},
+play2:{text:"音に合わせてドットが踊る\nEQグリッドVJとか、\n平面構成VJもあるよ☆\n待受画面は時計＋YouTubeで\nぼーっとするのにぴったり♪",choices:[
+  {label:"✩ EQグリッドVJ",href:"eq.html"},
+  {label:"＊ 待受画面",href:"standby.html"},
+  {label:"メニューに戻る",next:"menu"}]},
+mood:{text:"今日のみゆはね、\nホムペにキラキラが増えて\nごきげんだよ♪\n⋆｡°✩₊˚.⋆\nあなたはどんな気分？",choices:[
+  {label:"げんき！",next:"mood_genki"},
+  {label:"ちょっとつかれた",next:"mood_tired"},
+  {label:"ひま",next:"mood_hima"}]},
+mood_genki:{text:"やったー☆\nげんきな日は、なにか作るのに\nぴったりだよ♪\n歌詞画とか、作ってみない？",choices:[
+  {label:"歌詞画メーカーへ行く",href:"lyric-maker.html"},
+  {label:"もっとおしゃべりする",next:"menu2"}]},
+mood_tired:{text:"おつかれさま…🍵\n無理しないでね。\n待受画面でぼーっとしたり、\n着メロをピコピコ鳴らすくらいが\nちょうどいいかも♪",choices:[
+  {label:"待受画面でぼーっとする",href:"standby.html"},
+  {label:"着メロを聴く",href:"chakumero.html"},
+  {label:"ありがとう",next:"thanks"}]},
+mood_hima:{text:"ひまなときはね、\nホムペのすみっこを\nよーく見てみるといいかも…？\nなにか見つかるかもよ☆",choices:[
+  {label:"え、なにがあるの？",next:"secret"},
+  {label:"メニューに戻る",next:"menu"}]},
+like:{text:"みゆの好きなもの？\n動画づくりと、VJと、\nゆめかわ背景と、\nピンクのキラキラ♪\nあと、昔のホムペの雰囲気♡",choices:[
+  {label:"昔のホムペって？",next:"retro"},
+  {label:"みゆの声は？",next:"voice"},
+  {label:"メニューに戻る",next:"menu"}]},
+retro:{text:"マーキーとか、カウンターとか、\n「キリ番踏んだら報告してね」とか♪\nこのホムペも、そういうのを\nいっぱい詰め込んであるよ☆\nリンク用バナーもあるの！",choices:[
+  {label:"バナー見たい",href:"./#banner"},
+  {label:"メニューに戻る",next:"menu"}]},
+voice:{text:"みゆの声は\nVOICEVOXの雨晴はうさんだよ♪\nYouTubeにも動画を上げてるの。\nよかったら見てね☆",choices:[
+  {label:"YouTubeを見に行く",href:"https://www.youtube.com/@kariyamiyu"},
+  {label:"メニューに戻る",next:"menu"}]},
+secret:{text:"ふふふ…♪\nそれは、ひ・み・つ☆\nホムペのどこかに、\nちっちゃい「.」があるとか\nないとか…？",choices:[
+  {label:"探しに行く！",href:"./"},
+  {label:"気になる…",next:"secret2"},
+  {label:"メニューに戻る",next:"menu"}]},
+secret2:{text:"ヒントはね、\n掲示板のあたりを\nよーく見てみること…かも？\n見つけたら、最後まで\nスクロールしてみてね♪",choices:[
+  {label:"探しに行く！",href:"./"},
+  {label:"メニューに戻る",next:"menu"}]},
+thanks:{text:"どういたしまして♪\nまたいつでも話しかけてね♡",choices:[
+  {label:"もっとおしゃべりする",next:"menu2"},
+  {label:"またね",next:"bye"}]},
+menu2:{text:"ほかにも聞きたいことある？♪",choices:[
+  {label:"ホムペの案内をして",next:"guide"},
+  {label:"ひみつを教えて",next:"secret"},
+  {label:"またね",next:"bye"}]},
+bye:{text:"またね♪\nゆっくりしていってね♡\n⋆｡°✩₊˚.⋆ ⋆.˚₊✩°｡⋆",choices:[
+  {label:"もう一回おしゃべりする",next:"menu"},
+  {label:"ホムペに戻る",href:"./"}]}
+};
+
+function greeting(){
+  const h=new Date().getHours();
+  if(h>=5&&h<11) return "おはよう♪\nドットみゆだよ☆\n朝から来てくれてありがとう♡";
+  if(h>=11&&h<17) return "こんにちは♪\nドットみゆだよ☆\nおしゃべりしに来てくれたの？";
+  if(h>=17&&h<23) return "こんばんは♪\nドットみゆだよ☆\n今日もおつかれさま♡";
+  return "こんな時間に…♪\nドットみゆだよ☆\n夜更かしさんだね、ふふふ";
+}
+
+let typing=null;
+function say(text,choices){
+  choicesEl.innerHTML="";
+  if(typing){clearInterval(typing);typing=null;}
+  const logLine=document.createElement("div");
+  logLine.innerHTML="<b>みゆ：</b>"+text.replace(/\n/g," ");
+  logEl.appendChild(logLine);logEl.scrollTop=logEl.scrollHeight;
+  if(reduced){
+    talkEl.textContent=text;showChoices(choices);return;
+  }
+  let i=0;talkEl.textContent="";
+  const cur=document.createElement("span");cur.className="cursor";cur.textContent="▼";
+  typing=setInterval(function(){
+    i++;
+    talkEl.textContent=text.slice(0,i);
+    talkEl.appendChild(cur);
+    if(i>=text.length){
+      clearInterval(typing);typing=null;
+      talkEl.textContent=text;
+      showChoices(choices);
+    }
+  },34);
+  /* タップで全文表示 */
+  talkEl.parentElement.onclick=function(){
+    if(typing){clearInterval(typing);typing=null;talkEl.textContent=text;showChoices(choices);}
+  };
+}
+function showChoices(choices){
+  choicesEl.innerHTML="";
+  (choices||[]).forEach(function(c){
+    const b=document.createElement("button");b.type="button";b.textContent=c.label;
+    if(c.href)b.className="link";
+    b.addEventListener("click",function(){
+      const logLine=document.createElement("div");
+      logLine.textContent="あなた："+c.label;
+      logEl.appendChild(logLine);logEl.scrollTop=logEl.scrollHeight;
+      if(c.href){location.href=c.href;return;}
+      go(c.next);
+    });
+    choicesEl.appendChild(b);
+  });
+}
+function go(id){
+  const n=NODES[id];if(!n)return;
+  say(n.text,n.choices);
+}
+
+/* みゆタップで一言＋ぴょん */
+const TAP_LINES=[
+  "わっ♪ くすぐったいよ〜",
+  "えへへ、なあに？☆",
+  "ドット絵のみゆもかわいいでしょ♡",
+  "ピコピコ♪",
+  "⋆｡°✩₊˚.⋆",
+  "キリ番踏んだら報告してね☆",
+  "着メロ、聴いてみた？♪",
+  "ホムペのすみっこ、見た…？",
+  "今日もゆっくりしていってね♡",
+  "瞬き、気づいた？☆"
+];
+let tapCount=0;
+miyu.addEventListener("click",function(){
+  tapCount++;
+  if(!reduced){
+    miyu.classList.remove("hop");void miyu.offsetWidth;miyu.classList.add("hop");
+    const heart=document.createElement("span");heart.className="heart";heart.textContent="♡";
+    heart.style.left=(42+Math.random()*16)+"%";heart.style.bottom="210px";
+    stage.appendChild(heart);setTimeout(function(){heart.remove();},1150);
+  }
+  const line=(tapCount===10)
+    ?"10回もタップしてくれた！\nキリ番だね☆ ありがとう♡"
+    :TAP_LINES[Math.floor(Math.random()*TAP_LINES.length)];
+  say(line,NODES.menu.choices);
+});
+
+/* 最初のあいさつ */
+say(greeting(),[
+  {label:"おしゃべりしよう",next:"menu"},
+  {label:"ホムペの案内をして",next:"guide"},
+  {label:"ひみつを教えて",next:"secret"}
+]);
+</script></body></html>
