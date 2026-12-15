@@ -116,6 +116,22 @@ var THRESHOLD=0.35,GAMMA=1.6,DECAY=0.82; /* DECAYは30fps換算 */
 var TOTAL_CELLS=48*27;
 
 var cols=48,rows=27,perm=[],levels=[],smooth=[];
+/* 配置切り替え時、ドットがスライドして移る（紹介動画と同じ0.7秒・smoothstep補間） */
+var dotPos=null,dotFrom=null,dotAnimStart=0;
+var reduceMotion=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function updateDotPos(now){
+  if(!dotFrom||!dotPos)return;
+  var p=(now-dotAnimStart)/700;
+  if(p>=1){
+    for(var i=0;i<perm.length;i++){dotPos[i*2]=perm[i][0];dotPos[i*2+1]=perm[i][1];}
+    dotFrom=null;return;
+  }
+  p=p*p*(3-2*p);
+  for(var j=0;j<perm.length;j++){
+    dotPos[j*2]=dotFrom[j*2]+(perm[j][0]-dotFrom[j*2])*p;
+    dotPos[j*2+1]=dotFrom[j*2+1]+(perm[j][1]-dotFrom[j*2+1])*p;
+  }
+}
 var layout='spiral',seed=7;
 var actx=null,analyser=null,freqData=null,bandBins=[],recDest=null;
 /* 録画：キャンバス（VJ部分のみ）＋音声をMediaRecorderで録る */
@@ -135,8 +151,11 @@ function buildGrid(){
   levels=new Float32Array(cols);smooth=new Float32Array(cols);colorCache={};
   buildPerm();buildBands();
 }
-function buildPerm(){
+function buildPerm(animate){
   var cells=[],c,r;
+  /* アニメーション中なら今の表示位置を確定させてから、それを出発点にする */
+  if(animate&&!reduceMotion)updateDotPos(performance.now());
+  var animateFrom=(animate&&!reduceMotion&&dotPos&&dotPos.length===cols*rows*2)?dotPos.slice():null;
   for(c=0;c<cols;c++)for(r=0;r<rows;r++)cells.push([c,r]);
   perm=new Array(cells.length);
   if(layout==='normal'){
@@ -159,6 +178,12 @@ function buildPerm(){
       var k=Math.floor(rand()*(j+1)),t=shuffled[j];shuffled[j]=shuffled[k];shuffled[k]=t;
     }
     perm=shuffled;
+  }
+  if(animateFrom){
+    dotFrom=animateFrom;dotAnimStart=performance.now();
+  }else{
+    dotFrom=null;dotPos=new Float32Array(perm.length*2);
+    for(var d=0;d<perm.length;d++){dotPos[d*2]=perm[d][0];dotPos[d*2+1]=perm[d][1];}
   }
 }
 function buildBands(){
@@ -358,7 +383,7 @@ document.querySelectorAll('[data-layout]').forEach(function(btn){
     document.querySelectorAll('[data-layout]').forEach(function(b){
       b.setAttribute('aria-pressed',b===btn?'true':'false');
     });
-    buildPerm();
+    buildPerm(true);
   });
 });
 reshuffleBtn.addEventListener('click',function(){
@@ -369,7 +394,7 @@ reshuffleBtn.addEventListener('click',function(){
       b.setAttribute('aria-pressed',b.getAttribute('data-layout')==='shuffle'?'true':'false');
     });
   }
-  buildPerm();
+  buildPerm(true);
 });
 fsBtn.addEventListener('click',function(){
   var el=document.getElementById('stage');
@@ -495,6 +520,7 @@ function frame(now){
     ctx.save();
     ctx.translate(W/2,H/2);ctx.scale(pScale,pScale);ctx.translate(-W/2,-H/2);
   }
+  updateDotPos(now); /* 配置切り替え中はドットがスライド移動（明るさの音反応はそのまま続く） */
   var cw=W/cols,ch=H/rows;
   var cell=Math.min(cw,ch),ox=(W-cell*cols)/2,oy=(H-cell*rows)/2;
   var rad=Math.max(1,cell/2-2*(window.devicePixelRatio||1));
@@ -503,11 +529,12 @@ function frame(now){
     if(hgt<=0)continue;
     for(var r=0;r<rows;r++){
       if(r>=hgt)break;
-      var pos=perm[c*rows+r];if(!pos)continue;
+      var idx=c*rows+r,pos=perm[idx];if(!pos)continue;
+      var px=dotPos?dotPos[idx*2]:pos[0],py=dotPos?dotPos[idx*2+1]:pos[1];
       var bright=0.55+0.45*Math.min(1,hgt-r);
       ctx.fillStyle=cellColor(c,r,bright);
       ctx.beginPath();
-      ctx.arc(ox+(pos[0]+0.5)*cell,oy+(rows-1-pos[1]+0.5)*cell,rad,0,Math.PI*2);
+      ctx.arc(ox+(px+0.5)*cell,oy+(rows-1-py+0.5)*cell,rad,0,Math.PI*2);
       ctx.fill();
     }
   }
