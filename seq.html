@@ -61,12 +61,14 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 <div class="ctl"><label>BPM</label><input type="range" id="bpm" min="60" max="200" step="1" value="122"><span class="val" id="bpmv">122</span></div>
 <div class="ctl"><label>スウィング</label><input type="range" id="swing" min="0" max="60" step="1" value="0"><span class="val" id="swingv">0%</span></div>
 <div class="ctl"><label>音量</label><input type="range" id="vol" min="0" max="100" step="1" value="80"><span class="val" id="volv">80</span></div>
-<div class="ctl"><label>ライブEQ</label><span class="small">こもる</span><input type="range" class="eq" id="liveeq" min="-100" max="100" step="1" value="0"><span class="small">細くなる</span><span class="val" id="liveeqv" style="min-width:5.5em">フラット</span></div>
+<div class="ctl"><label>ライブEQ</label><span class="small">こもる</span><input type="range" class="eq" id="liveeq" min="-100" max="100" step="1" value="0"><span class="small">細くなる</span><span class="val" id="liveeqv" style="min-width:5.5em">フラット</span><button id="liveeqflat">フラットに戻す</button></div>
 </div>
 <div class="btnrow" style="margin-top:12px">
 <span class="small">プリセット：</span>
 <button data-preset="house">ハウス風</button>
 <button data-preset="lofi">ローファイ風</button>
+<button data-preset="techno">テクノ風</button>
+<button data-preset="chip">チップチューン風</button>
 <button data-preset="clear">クリア</button>
 </div>
 <p class="small" style="margin:8px 0 0">ライブEQは1本バーで、左でローパス気味（こもる）、真ん中でフラット、右でハイパス気味（細くなる）になります（ダブルクリックで真ん中に戻ります。書き出しには入りません）。マスをタップして音を置きます。ベースとシンセは、置きたい音程の行をタップしてください（1ステップに1音）。iPhoneの方はマナーモード（消音）を解除してくださいね♪</p>
@@ -86,7 +88,7 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 <button id="export" class="big" style="font-size:14px;padding:9px 22px">WAVで書き出す</button>
 <span class="small" id="expmsg"></span>
 </div>
-<p class="small" style="margin:8px 0 0">パスフィルターをオンにすると、ローパスがだんだん開いていく4小節 → 普通の8小節 → ハイパスがだんだんかかる4小節、という構成で書き出します。プレビュー再生でも同じ16小節の流れで確認できます（繰り返します）。</p>
+<p class="small" style="margin:8px 0 0">パスフィルターをオンにすると、ローパスがだんだん開いていく4小節 → 普通の4小節 → ハイパスが強めにかかっていく4小節 → 普通に戻ってフェードアウトする4小節、という構成で書き出します。プレビュー再生でも同じ16小節の流れで確認できます（繰り返します）。</p>
 <p class="small" id="sectionmsg" style="margin:4px 0 0;color:#ff7eb6"></p>
 <div id="dl"></div>
 </div>
@@ -135,6 +137,18 @@ const PRESETS={
   hat:[1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],
   bass:[36,-1,-1,-1,-1,-1,-1,-1,-1,-1,43,-1,-1,-1,-1,-1],
   synth:[60,-1,-1,-1,64,-1,-1,-1,67,-1,-1,-1,64,-1,-1,-1]},
+ techno:{bpm:132,swing:0,
+  kick:[1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,1],
+  snare:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],
+  hat:[0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0],
+  bass:[-1,36,36,36,-1,36,36,36,-1,36,36,36,-1,38,40,43],
+  synth:[72,-1,-1,-1,-1,-1,69,-1,-1,-1,67,-1,-1,-1,-1,-1]},
+ chip:{bpm:148,swing:0,
+  kick:[1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0],
+  snare:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1],
+  hat:[1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,1],
+  bass:[36,-1,43,-1,45,-1,43,-1,40,-1,43,-1,38,-1,43,-1],
+  synth:[72,69,67,69,72,-1,69,-1,67,64,62,64,60,-1,-1,-1]},
  clear:{bpm:bpm,swing:swing,kick:[],snare:[],hat:[],bass:[],synth:[]}
 };
 
@@ -205,27 +219,33 @@ function markStep(s){
 }
 
 /* ---------- 音作り（シンセ合成） ---------- */
-let actx=null, master=null, delaySend=null, passLP=null, passHP=null, liveEq=null;
-function schedulePassFilter(lp,hp,t0,barDur,on){
-  // ローパス4小節（開いていく）→ 普通8小節 → ハイパス4小節（かかっていく）
+let actx=null, master=null, delaySend=null, passLP=null, passHP=null, passFade=null, liveEq=null;
+function schedulePassFilter(lp,hp,fade,t0,barDur,on){
+  // ローパス4小節（開いていく）→ 普通4小節 → ハイパス強め4小節（かかっていく）→ 普通でフェードアウト4小節
   lp.type="lowpass"; hp.type="highpass"; lp.Q.value=0.9; hp.Q.value=0.9;
   lp.frequency.cancelScheduledValues(t0);
   hp.frequency.cancelScheduledValues(t0);
+  fade.gain.cancelScheduledValues(t0);
   if(on){
     lp.frequency.setValueAtTime(350,t0);
     lp.frequency.exponentialRampToValueAtTime(18000,t0+barDur*4);
     hp.frequency.setValueAtTime(20,t0);
-    hp.frequency.setValueAtTime(20,t0+barDur*12);
-    hp.frequency.exponentialRampToValueAtTime(900,t0+barDur*16);
+    hp.frequency.setValueAtTime(20,t0+barDur*8);
+    hp.frequency.exponentialRampToValueAtTime(2000,t0+barDur*12);
+    hp.frequency.exponentialRampToValueAtTime(20,t0+barDur*12+barDur/4);
+    fade.gain.setValueAtTime(1,t0);
+    fade.gain.setValueAtTime(1,t0+barDur*12);
+    fade.gain.exponentialRampToValueAtTime(0.001,t0+barDur*16);
   }else{
     lp.frequency.setValueAtTime(20000,t0);
     hp.frequency.setValueAtTime(10,t0);
+    fade.gain.setValueAtTime(1,t0);
   }
 }
 function applyPassStatic(){
   // 再生していないときはフラットに戻しておく
   if(!passLP) return;
-  schedulePassFilter(passLP,passHP,actx.currentTime,1,false);
+  schedulePassFilter(passLP,passHP,passFade,actx.currentTime,1,false);
 }
 const fmtHz=hz=>hz>=1000?(hz/1000).toFixed(hz>=10000?0:1)+"kHz":Math.round(hz)+"Hz";
 function applyLiveEq(){
@@ -239,10 +259,10 @@ function ensureCtx(){
   if(actx) { if(actx.state==="suspended") actx.resume(); return actx; }
   actx=new (window.AudioContext||window.webkitAudioContext)();
   master=actx.createGain(); master.gain.value=volume;
-  passLP=actx.createBiquadFilter(); passHP=actx.createBiquadFilter();
+  passLP=actx.createBiquadFilter(); passHP=actx.createBiquadFilter(); passFade=actx.createGain();
   liveEq=actx.createBiquadFilter(); liveEq.Q.value=0.9;
   const comp=actx.createDynamicsCompressor();
-  master.connect(passLP); passLP.connect(passHP); passHP.connect(liveEq); liveEq.connect(comp); comp.connect(actx.destination);
+  master.connect(passLP); passLP.connect(passHP); passHP.connect(passFade); passFade.connect(liveEq); liveEq.connect(comp); comp.connect(actx.destination);
   applyPassStatic(); applyLiveEq();
   // シンセ用の軽いディレイ
   delaySend=actx.createGain(); delaySend.gain.value=0.25;
@@ -349,7 +369,7 @@ function scheduler(){
     const t = nextTime + (curStep%2===1 ? swing/100*stepDur() : 0);
     // パスフィルター構成：16小節を1周期として繰り返す
     if(passFilterOn && sweepPos===0){
-      schedulePassFilter(passLP,passHP,t,stepDur()*STEPS,true);
+      schedulePassFilter(passLP,passHP,passFade,t,stepDur()*STEPS,true);
     }
     const pos=sweepPos;
     sweepPos=(sweepPos+1)%(STEPS*sweepBars());
@@ -368,7 +388,7 @@ function drawLoop(){
     const sm=document.getElementById("sectionmsg");
     if(passFilterOn){
       const bar=Math.floor(q.pos/STEPS)+1;
-      const sec=bar<=4?"ローパス（開いていく）":bar<=12?"普通":"ハイパス（かかっていく）";
+      const sec=bar<=4?"ローパス（開いていく）":bar<=8?"普通":bar<=12?"ハイパス（強めにかかっていく）":"普通＋フェードアウト";
       sm.textContent="♪ いま "+bar+" / 16小節目："+sec;
     }else sm.textContent="";
   }
@@ -419,7 +439,9 @@ function liveEqLabel(){
   return "HP "+fmtHz(20*Math.pow(2500/20,v/100));
 }
 $("liveeq").oninput=e=>{ liveEqVal=+e.target.value; $("liveeqv").textContent=liveEqLabel(); applyLiveEq(); };
-$("liveeq").ondblclick=e=>{ e.target.value=0; liveEqVal=0; $("liveeqv").textContent=liveEqLabel(); applyLiveEq(); };
+function resetLiveEq(){ $("liveeq").value=0; liveEqVal=0; $("liveeqv").textContent=liveEqLabel(); applyLiveEq(); }
+$("liveeq").ondblclick=resetLiveEq;
+$("liveeqflat").onclick=resetLiveEq;
 function applyPreset(name){
   const p=PRESETS[name];
   if(name!=="clear"){
@@ -475,9 +497,9 @@ $("export").onclick=async()=>{
     const oc=new OfflineAudioContext(2,Math.ceil(sr*dur),sr);
     const out=oc.createGain(); out.gain.value=volume;
     const comp=oc.createDynamicsCompressor();
-    const lp=oc.createBiquadFilter(), hp=oc.createBiquadFilter();
-    schedulePassFilter(lp,hp,0.05,stepDur()*STEPS,passFilterOn);
-    out.connect(lp); lp.connect(hp); hp.connect(comp);
+    const lp=oc.createBiquadFilter(), hp=oc.createBiquadFilter(), fade=oc.createGain();
+    schedulePassFilter(lp,hp,fade,0.05,stepDur()*STEPS,passFilterOn);
+    out.connect(lp); lp.connect(hp); hp.connect(fade); fade.connect(comp);
     comp.connect(oc.destination);
     const send=oc.createGain(); send.gain.value=0.25;
     const dl=oc.createDelay(1); dl.delayTime.value=60/bpm*0.75;
