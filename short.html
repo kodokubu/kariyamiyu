@@ -101,19 +101,10 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 </div>
 <div class="tl-labels"><span>開始 <b id="startval">0:00</b></span><span id="lenmsg">長さ：−</span><span>終了 <b id="endval">0:00</b></span></div>
 <p class="small">白いバーの両端のつまみで開始・終了、真ん中をドラッグで範囲ごと移動できます。白い縦線が再生位置で、ドラッグやクリックでシークできます。</p>
-<div class="row"><label>フェードイン（音・映像）</label>
-<div class="btnrow" id="fadeins">
-<button type="button" data-v="0" class="sel">なし</button>
-<button type="button" data-v="1">1秒</button>
-<button type="button" data-v="2">2秒</button>
-<button type="button" data-v="3">3秒</button>
-</div></div>
-<div class="row"><label>フェードアウト（音・映像）</label>
-<div class="btnrow" id="fadeouts">
-<button type="button" data-v="0" class="sel">なし</button>
-<button type="button" data-v="1">1秒</button>
-<button type="button" data-v="2">2秒</button>
-<button type="button" data-v="3">3秒</button>
+<div class="row"><label>フェード（音・映像、オンで1秒）</label>
+<div class="btnrow">
+<button type="button" id="fadein">フェードイン OFF</button>
+<button type="button" id="fadeout">フェードアウト OFF</button>
 </div></div>
 </section>
 
@@ -150,7 +141,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <div class="row"><label>縁取り</label>
 <div class="btnrow" id="edges">
 <button type="button" data-e="none">縁なし</button>
-<button type="button" data-e="white">白縁</button>
+<button type="button" data-e="white">カラー縁</button>
 <button type="button" data-e="black" class="sel">黒縁</button>
 <button type="button" data-e="neon">ネオン</button>
 </div></div>
@@ -160,6 +151,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <h2><span class="num">5</span>仕上げ</h2>
 <div class="btnrow">
 <button type="button" id="tv" class="sel">アナログテレビ風 ON</button>
+<button type="button" id="shake">手持ち風 OFF</button>
 </div>
 <div class="row"><label>音量<span class="val" id="volval">100%</span></label>
 <input type="range" id="vol" min="0" max="150" step="5" value="100"></div>
@@ -196,7 +188,7 @@ const cv=$("cv"),ctx=cv.getContext("2d");
 const off=document.createElement("canvas");off.width=W;off.height=H;
 const octx=off.getContext("2d");
 const vid=$("vid");
-let hasFile=false,duration=0,mode="crop",tvOn=true,textColor="#ffffff";
+let hasFile=false,duration=0,mode="crop",tvOn=true,shakeOn=false,textColor="#ffffff";
 let trimS=0,trimE=0;
 let fontKey="maru",edgeKey="black";
 let fadeInSec=0,fadeOutSec=0;
@@ -387,12 +379,25 @@ function btnGroup(id,fn){
 btnGroup("colors",b=>{textColor=b.dataset.c;});
 btnGroup("fonts",b=>{fontKey=b.dataset.f;});
 btnGroup("edges",b=>{edgeKey=b.dataset.e;});
-btnGroup("fadeins",b=>{fadeInSec=parseFloat(b.dataset.v)||0;});
-btnGroup("fadeouts",b=>{fadeOutSec=parseFloat(b.dataset.v)||0;});
+$("fadein").addEventListener("click",()=>{
+  fadeInSec=fadeInSec?0:1;
+  $("fadein").classList.toggle("sel",!!fadeInSec);
+  $("fadein").textContent="フェードイン "+(fadeInSec?"ON":"OFF");
+});
+$("fadeout").addEventListener("click",()=>{
+  fadeOutSec=fadeOutSec?0:1;
+  $("fadeout").classList.toggle("sel",!!fadeOutSec);
+  $("fadeout").textContent="フェードアウト "+(fadeOutSec?"ON":"OFF");
+});
 $("tv").addEventListener("click",()=>{
   tvOn=!tvOn;
   $("tv").classList.toggle("sel",tvOn);
   $("tv").textContent="アナログテレビ風 "+(tvOn?"ON":"OFF");
+});
+$("shake").addEventListener("click",()=>{
+  shakeOn=!shakeOn;
+  $("shake").classList.toggle("sel",shakeOn);
+  $("shake").textContent="手持ち風 "+(shakeOn?"ON":"OFF");
 });
 $("vol").addEventListener("input",()=>{
   $("volval").textContent=$("vol").value+"%";
@@ -440,6 +445,17 @@ function render(){
   frame++;
   renderBase();
   ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(shakeOn&&hasFile){
+    const t=vid.currentTime;
+    const dx=Math.sin(t*1.7)*3.2+Math.sin(t*4.3+1.3)*1.8;
+    const dy=Math.sin(t*2.3+0.7)*4.2+Math.sin(t*5.1)*1.6;
+    const rot=Math.sin(t*1.3+2.0)*0.004;
+    ctx.translate(W/2+dx,H/2+dy);
+    ctx.rotate(rot);
+    ctx.scale(1.04,1.04);
+    ctx.translate(-W/2,-H/2);
+  }
   if(tvOn&&hasFile){
     ctx.save();
     ctx.globalAlpha=0.28;ctx.globalCompositeOperation="lighter";
@@ -476,6 +492,7 @@ function render(){
   }else{
     ctx.drawImage(off,0,0);
   }
+  ctx.restore();
   drawText();
   /* フェード（映像） */
   const f=fadeFactor();
@@ -506,15 +523,26 @@ function drawText(){
   lines.forEach((line,i)=>{
     const y=y0+i*lh;
     if(edgeKey==="white"||edgeKey==="black"){
-      ctx.strokeStyle=(edgeKey==="white")?"rgba(255,255,255,0.95)":"rgba(10,10,15,0.92)";
-      ctx.lineWidth=Math.max(5,size/6);
+      /* カラー縁：文字色ごとにコントラストの取れる濃く鮮やかな色 */
+      const EDGE={"#ffffff":"#e91e7f","#ffb7d5":"#ad1457","#fff3a0":"#e65100","#bfe9ff":"#1565c0"};
+      ctx.save();
+      ctx.shadowColor="rgba(15,0,25,0.55)";
+      ctx.shadowBlur=size*0.18;
+      ctx.shadowOffsetY=size*0.05;
+      ctx.strokeStyle=(edgeKey==="white")?(EDGE[textColor]||"#e91e7f"):"#160022";
+      ctx.lineWidth=Math.max(6,size/5);
       ctx.strokeText(line,W/2,y);
+      ctx.strokeText(line,W/2,y);
+      ctx.restore();
       ctx.fillStyle=textColor;
       ctx.fillText(line,W/2,y);
     }else if(edgeKey==="neon"){
       const NEON={"#ffffff":"#ff5fa2","#ffb7d5":"#ff4fa3","#fff3a0":"#ffc400","#bfe9ff":"#00c2ff"};
       const nc=NEON[textColor]||textColor;
       ctx.save();
+      ctx.strokeStyle="rgba(18,0,28,0.88)";
+      ctx.lineWidth=Math.max(7,size/5);
+      ctx.strokeText(line,W/2,y);
       ctx.shadowColor=nc;
       ctx.strokeStyle=nc;
       ctx.lineWidth=Math.max(4,size/8);
