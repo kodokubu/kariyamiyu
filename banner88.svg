@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="88" height="31" viewBox="0 0 88 31">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff7fb"/>
+      <stop offset="0.55" stop-color="#ffe3f0"/>
+      <stop offset="1" stop-color="#ffc7df"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="87" height="30" rx="4" fill="url(#bg)" stroke="#e7549b" stroke-width="1.5"/>
+  <rect x="3" y="3" width="82" height="25" rx="3" fill="none" stroke="#ff8fbf" stroke-width="1" stroke-dasharray="3 2"/>
+  <text x="7" y="11" font-size="8" fill="#f6c453">✩</text>
+  <text x="74" y="11" font-size="8" fill="#e7549b">☆</text>
+  <text x="6" y="26" font-size="7" fill="#ff8fbf">♡</text>
+  <text x="76" y="26" font-size="7" fill="#c9b8ff">♪</text>
+  <text x="44" y="14" text-anchor="middle" font-family="'Hiragino Maru Gothic ProN','Hiragino Sans','Noto Sans JP',sans-serif" font-size="10.5" font-weight="bold" fill="#c2186b" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">刈谷みゆ</text>
+  <text x="44" y="26" text-anchor="middle" font-family="'Hiragino Maru Gothic ProN','Hiragino Sans','Noto Sans JP',sans-serif" font-size="8.5" font-weight="bold" fill="#e7549b" stroke="#ffffff" stroke-width="2" paint-order="stroke">のホムペ☆</text>
+</svg>
