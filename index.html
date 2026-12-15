@@ -32,7 +32,6 @@ button{background:#ffe6f2;border:2px outset #ffb7d5;padding:4px 14px;cursor:poin
 @keyframes bl{50%{opacity:0}}
 hr{border:0;border-top:1px dashed #ff8fbf}
 /* ガラケー液晶の荒さ演出（控えめ） */
-.wrap{filter:contrast(1.04) saturate(1.06) brightness(1.01)}
 body{text-shadow:0 0 1px rgba(231,84,155,.18)}
 img{image-rendering:pixelated}
 body::before{content:"";position:fixed;inset:0;z-index:999;pointer-events:none;
@@ -43,7 +42,7 @@ body::after{content:"";position:fixed;inset:0;z-index:1000;pointer-events:none;
 background:radial-gradient(ellipse at center,transparent 62%,rgba(120,60,110,.10) 100%)}
 /* みゆ画像タップで一言（吹き出しは顔より下・胴体のあたりに出す） */
 .miyu-wrap{position:relative;display:inline-block}
-#miyu-photo{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s}
+#miyu-photo{height:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s}
 #miyu-photo:active{transform:scale(.97)}
 .miyu-bubble{position:absolute;left:50%;top:62%;z-index:10;white-space:nowrap;
 background:#fff;border:2px solid #ff8fbf;border-radius:14px;padding:6px 14px;
@@ -71,7 +70,7 @@ transform:translate(-50%,-50%);animation:sparkle-fall 1.2s ease-out forwards}
 15%{opacity:1}
 100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + 44px)) scale(1.15) rotate(120deg)}}
 @media (prefers-reduced-motion:reduce){.sparkle{display:none}}
-</style></head><body><div class="wrap">
+</style></head><body style="background-color:#ffe6f2"><div class="wrap">
 <table class="frame"><tr><td colspan="2">
 <div class="marquee"><span>☆☆☆ ようこそ！ 刈谷みゆのホームページへ ☆ 作った動画と、ブラウザで触れる小さなアプリの置き場です ☆☆☆</span></div>
 <p class="kira">⋆｡°✩₊˚.⋆ ⋆.˚₊✩°｡⋆</p>
