@@ -92,7 +92,7 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 <button id="export" class="big" style="font-size:14px;padding:9px 22px">WAVで書き出す</button>
 <span class="small" id="expmsg"></span>
 </div>
-<p class="small" style="margin:8px 0 0">パスフィルターをオンにすると、ローパスがだんだん開いていく4小節 → 普通の4小節 → ハイパスが強めにかかりっぱなしの4小節 → 普通の2小節 → 最後の2小節でフェードアウト、という構成で書き出します。プレビュー再生でも同じ16小節の流れで確認できます（繰り返します）。</p>
+<p class="small" style="margin:8px 0 0">パスフィルターをオンにすると、ローパスがだんだん開いていく4小節 → 普通の4小節 → ハイパスが強めにかかりっぱなしの4小節 → 普通の2小節 → 最後の2小節でフェードアウト、という構成で書き出します。プレビュー再生でも同じ16小節の流れで確認できます（繰り返します）。再生中にオンにすると、シーケンスの先頭から再生しなおします。</p>
 <p class="small" id="sectionmsg" style="margin:4px 0 0;color:#ff7eb6"></p>
 <div id="dl"></div>
 </div>
@@ -454,7 +454,15 @@ $("passfilter").onclick=()=>{
   passFilterOn=!passFilterOn;
   $("passfilter").textContent="パスフィルター "+(passFilterOn?"ON":"OFF");
   $("passfilter").classList.toggle("sel",passFilterOn);
-  if(passFilterOn){ if(playing) sweepPos=0; }   // 次のステップから構成をやり直す
+  if(passFilterOn){
+    if(playing){
+      // 先頭から再生しなおす。先読みで予約済みの音と重ならないよう、
+      // 次に予約するステップ（nextTime）を0ステップ目にして構成も最初からにする
+      curStep=0; sweepPos=0; stepQueue.length=0;
+      nextTime=Math.max(nextTime,actx.currentTime+0.06);
+      scheduler();
+    }
+  }
   else{ applyPassStatic(); $("sectionmsg").textContent=""; }
 };
 /* ライブEQ（1本バー） */
