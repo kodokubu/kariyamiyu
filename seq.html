@@ -39,6 +39,9 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 .thead .btns{display:flex;gap:5px;flex-wrap:wrap}
 .thead button{padding:3px 9px;font-size:11px;border-radius:6px}
 .thead .fname{font-size:11px;color:#9aa0ae;word-break:break-all;line-height:1.4}
+.timbre{display:flex;flex-direction:column;gap:2px;margin-top:2px}
+.timbre select{padding:4px 6px;font-size:12px;width:100%}
+.timbre input[type=range]{height:18px}
 .rows{flex:1;display:flex;flex-direction:column;gap:3px}
 .srow{display:flex;align-items:center;gap:3px}
 .rlabel{flex:0 0 30px;font-size:11px;color:#9aa0ae;text-align:right;padding-right:5px;font-variant-numeric:tabular-nums}
@@ -70,6 +73,7 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 <button data-preset="techno">テクノ風</button>
 <button data-preset="chip">チップチューン風</button>
 <button data-preset="clear">クリア</button>
+<button id="random">🎲 ランダム</button>
 </div>
 <p class="small" style="margin:8px 0 0">ライブEQは1本バーで、左でローパス気味（こもる）、真ん中でフラット、右でハイパス気味（細くなる）になります（ダブルクリックで真ん中に戻ります。書き出しには入りません）。マスをタップして音を置きます。ベースとシンセは、置きたい音程の行をタップしてください（1ステップに1音）。iPhoneの方はマナーモード（消音）を解除してくださいね♪</p>
 </div>
@@ -88,7 +92,7 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 <button id="export" class="big" style="font-size:14px;padding:9px 22px">WAVで書き出す</button>
 <span class="small" id="expmsg"></span>
 </div>
-<p class="small" style="margin:8px 0 0">パスフィルターをオンにすると、ローパスがだんだん開いていく4小節 → 普通の4小節 → ハイパスが強めにかかっていく4小節 → 普通に戻ってフェードアウトする4小節、という構成で書き出します。プレビュー再生でも同じ16小節の流れで確認できます（繰り返します）。</p>
+<p class="small" style="margin:8px 0 0">パスフィルターをオンにすると、ローパスがだんだん開いていく4小節 → 普通の4小節 → ハイパスが強めにかかりっぱなしの4小節 → 普通の2小節 → 最後の2小節でフェードアウト、という構成で書き出します。プレビュー再生でも同じ16小節の流れで確認できます（繰り返します）。</p>
 <p class="small" id="sectionmsg" style="margin:4px 0 0;color:#ff7eb6"></p>
 <div id="dl"></div>
 </div>
@@ -109,7 +113,8 @@ const noteName=m=>NOTE_NAMES[m%12]+(Math.floor(m/12)-1);
 const midiHz=m=>440*Math.pow(2,(m-69)/12);
 
 let bpm=122, swing=0, volume=0.8;
-let passFilterOn=false, liveEqVal=0; // パスフィルター構成（書き出し・プレビュー共通）とライブEQ
+let passFilterOn=false, liveEqVal=0;
+const timbre={bass:{wave:"sawtooth",bright:50},synth:{wave:"square",bright:50}}; // 音色（波形＋明るさ） // パスフィルター構成（書き出し・プレビュー共通）とライブEQ
 const EXPORT_BARS=16;
 const state={};   // drum: bool[16] / mel: midi or -1 [16]
 const muted={}, buffers={};  // buffers: 差し替えサンプル
@@ -174,6 +179,22 @@ TRACKS.forEach(t=>{
   }
   head.appendChild(btns);
   if(t.type==="drum"){ const fn=document.createElement("div"); fn.className="fname"; fn.id="fname-"+t.id; head.appendChild(fn); }
+  if(t.type==="mel"){
+    const tc=document.createElement("div"); tc.className="timbre";
+    const sel=document.createElement("select"); sel.id="wave-"+t.id;
+    [["sawtooth","ノコギリ"],["square","矩形"],["triangle","三角"],["sine","サイン"]].forEach(([v,label])=>{
+      const o=document.createElement("option"); o.value=v; o.textContent=label; sel.appendChild(o);
+    });
+    sel.value=timbre[t.id].wave;
+    sel.onchange=()=>{ timbre[t.id].wave=sel.value; preview(t,t.notes[t.notes.length-1]); };
+    const bl=document.createElement("label"); bl.className="small"; bl.textContent="明るさ";
+    const br=document.createElement("input"); br.type="range"; br.id="bright-"+t.id;
+    br.min=0; br.max=100; br.value=timbre[t.id].bright; br.style.width="100%";
+    br.oninput=()=>{ timbre[t.id].bright=+br.value; };
+    br.onchange=()=>preview(t,t.notes[t.notes.length-1]);
+    tc.appendChild(sel); tc.appendChild(bl); tc.appendChild(br);
+    head.appendChild(tc);
+  }
   wrap.appendChild(head);
 
   const rows=document.createElement("div"); rows.className="rows";
@@ -221,7 +242,7 @@ function markStep(s){
 /* ---------- 音作り（シンセ合成） ---------- */
 let actx=null, master=null, delaySend=null, passLP=null, passHP=null, passFade=null, liveEq=null;
 function schedulePassFilter(lp,hp,fade,t0,barDur,on){
-  // ローパス4小節（開いていく）→ 普通4小節 → ハイパス強め4小節（かかっていく）→ 普通でフェードアウト4小節
+  // ローパス4小節（開いていく）→ 普通4小節 → ハイパス強め4小節（かかりっぱなし）→ 普通2小節 → 最後2小節でフェードアウト
   lp.type="lowpass"; hp.type="highpass"; lp.Q.value=0.9; hp.Q.value=0.9;
   lp.frequency.cancelScheduledValues(t0);
   hp.frequency.cancelScheduledValues(t0);
@@ -231,11 +252,12 @@ function schedulePassFilter(lp,hp,fade,t0,barDur,on){
     lp.frequency.exponentialRampToValueAtTime(18000,t0+barDur*4);
     hp.frequency.setValueAtTime(20,t0);
     hp.frequency.setValueAtTime(20,t0+barDur*8);
-    hp.frequency.exponentialRampToValueAtTime(2000,t0+barDur*12);
+    hp.frequency.exponentialRampToValueAtTime(2000,t0+barDur*8+barDur/4);
+    hp.frequency.setValueAtTime(2000,t0+barDur*12);
     hp.frequency.exponentialRampToValueAtTime(20,t0+barDur*12+barDur/4);
     fade.gain.setValueAtTime(1,t0);
-    fade.gain.setValueAtTime(1,t0+barDur*12);
-    fade.gain.exponentialRampToValueAtTime(0.001,t0+barDur*16);
+    fade.gain.setValueAtTime(1,t0+barDur*14);
+    fade.gain.linearRampToValueAtTime(0,t0+barDur*16);
   }else{
     lp.frequency.setValueAtTime(20000,t0);
     hp.frequency.setValueAtTime(10,t0);
@@ -308,17 +330,21 @@ function playHat(ctx,dest,t,open){
   n.connect(hp); hp.connect(g); n.start(t); n.stop(t+(open?0.35:0.08));
 }
 function playBass(ctx,dest,t,midi){
-  const o=ctx.createOscillator(); o.type="sawtooth"; o.frequency.value=midiHz(midi);
+  const tb=timbre.bass;
+  const o=ctx.createOscillator(); o.type=tb.wave; o.frequency.value=midiHz(midi);
   const f=ctx.createBiquadFilter(); f.type="lowpass"; f.Q.value=6;
-  f.frequency.setValueAtTime(900,t);
-  f.frequency.exponentialRampToValueAtTime(180,t+0.22);
-  const g=envGain(ctx,dest,t,0.55,0.3);
+  const cut=150*Math.pow(6000/150,tb.bright/100);
+  f.frequency.setValueAtTime(cut,t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(60,cut/5),t+0.22);
+  const g=envGain(ctx,dest,t,{sawtooth:0.55,square:0.45,triangle:0.7,sine:0.85}[tb.wave],0.3);
   o.connect(f); f.connect(g); o.start(t); o.stop(t+0.32);
 }
 function playSynth(ctx,dest,t,midi,send){
-  const o=ctx.createOscillator(); o.type="square"; o.frequency.value=midiHz(midi);
-  const f=ctx.createBiquadFilter(); f.type="lowpass"; f.frequency.value=2600;
-  const g=envGain(ctx,dest,t,0.16,0.34);
+  const tb=timbre.synth;
+  const o=ctx.createOscillator(); o.type=tb.wave; o.frequency.value=midiHz(midi);
+  const f=ctx.createBiquadFilter(); f.type="lowpass";
+  f.frequency.value=600*Math.pow(9000/600,tb.bright/100);
+  const g=envGain(ctx,dest,t,{square:0.16,sawtooth:0.12,triangle:0.22,sine:0.26}[tb.wave],0.34);
   o.connect(f); f.connect(g);
   if(send){ const s=ctx.createGain(); s.gain.value=0.6; g.connect(s); s.connect(send); }
   o.start(t); o.stop(t+0.36);
@@ -388,7 +414,7 @@ function drawLoop(){
     const sm=document.getElementById("sectionmsg");
     if(passFilterOn){
       const bar=Math.floor(q.pos/STEPS)+1;
-      const sec=bar<=4?"ローパス（開いていく）":bar<=8?"普通":bar<=12?"ハイパス（強めにかかっていく）":"普通＋フェードアウト";
+      const sec=bar<=4?"ローパス（開いていく）":bar<=8?"普通":bar<=12?"ハイパス（強め・かかりっぱなし）":bar<=14?"普通":"フェードアウト";
       sm.textContent="♪ いま "+bar+" / 16小節目："+sec;
     }else sm.textContent="";
   }
@@ -452,6 +478,37 @@ function applyPreset(name){
   setPattern(p);
 }
 document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>applyPreset(b.dataset.preset));
+/* ランダム生成（押すたびに新しいパターン） */
+$("random").onclick=()=>{
+  const R=Math.random, pick=a=>a[Math.floor(R()*a.length)];
+  const bassNotes=TRACKS.find(t=>t.id==="bass").notes;
+  const synthNotes=TRACKS.find(t=>t.id==="synth").notes;
+  const p={kick:[],snare:[],hat:[],bass:[],synth:[]};
+  const hatDensity=pick([0.35,0.5,0.7,0.9]);
+  const bassDensity=pick([0.25,0.4,0.55]);
+  const synthDensity=pick([0.2,0.35,0.5]);
+  let synthIdx=Math.floor(R()*synthNotes.length);
+  for(let s=0;s<STEPS;s++){
+    p.kick.push(s%4===0 ? R()<0.85 : R()<0.14);
+    p.snare.push((s===4||s===12) ? R()<0.9 : R()<0.06);
+    p.hat.push(R() < (s%2===0 ? hatDensity : hatDensity*0.55));
+    p.bass.push(R()<bassDensity ? (R()<0.55 ? 36 : pick(bassNotes)) : -1);
+    if(R()<synthDensity){
+      synthIdx=Math.max(0,Math.min(synthNotes.length-1,synthIdx+pick([-2,-1,-1,0,1,1,2])));
+      p.synth.push(synthNotes[synthIdx]);
+    }else p.synth.push(-1);
+  }
+  if(!p.kick.some(Boolean)) p.kick[0]=true;
+  bpm=pick([84,96,108,116,122,128,132,140,148]);
+  swing=R()<0.3 ? pick([12,20,28,36]) : 0;
+  $("bpm").value=bpm; $("bpmv").textContent=bpm;
+  $("swing").value=swing; $("swingv").textContent=swing+"%";
+  ["bass","synth"].forEach(id=>{
+    timbre[id].wave=pick(["sawtooth","square","triangle","sine"]);
+    $("wave-"+id).value=timbre[id].wave;
+  });
+  setPattern(p);
+};
 
 /* ---------- サンプル読み込み ---------- */
 $("filein").onchange=async e=>{
