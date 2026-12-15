@@ -63,6 +63,7 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 <button id="play" class="big">▶ 再生</button>
 <div class="ctl"><label>BPM</label><input type="range" id="bpm" min="60" max="200" step="1" value="122"><span class="val" id="bpmv">122</span></div>
 <div class="ctl"><label>スウィング</label><input type="range" id="swing" min="0" max="60" step="1" value="0"><span class="val" id="swingv">0%</span></div>
+<div class="ctl"><label>ノリ感</label><input type="range" id="groove" min="0" max="100" step="1" value="25"><span class="val" id="groovev">25%</span></div>
 <div class="ctl"><label>音量</label><input type="range" id="vol" min="0" max="100" step="1" value="80"><span class="val" id="volv">80</span></div>
 <div class="ctl"><label>ライブEQ</label><span class="small">こもる</span><input type="range" class="eq" id="liveeq" min="-100" max="100" step="1" value="0"><span class="small">細くなる</span><span class="val" id="liveeqv" style="min-width:5.5em">フラット</span><button id="liveeqflat">フラットに戻す</button></div>
 </div>
@@ -75,7 +76,7 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 <button data-preset="clear">クリア</button>
 <button id="random">🎲 ランダム</button>
 </div>
-<p class="small" style="margin:8px 0 0">ライブEQは1本バーで、左でローパス気味（こもる）、真ん中でフラット、右でハイパス気味（細くなる）になります（ダブルクリックで真ん中に戻ります。書き出しには入りません）。マスをタップして音を置きます。ベースとシンセは、置きたい音程の行をタップしてください（1ステップに1音）。iPhoneの方はマナーモード（消音）を解除してくださいね♪</p>
+<p class="small" style="margin:8px 0 0">ライブEQは1本バーで、左でローパス気味（こもる）、真ん中でフラット、右でハイパス気味（細くなる）になります（ダブルクリックで真ん中に戻ります。書き出しには入りません）。ノリ感は、ベロシティとして拍ごとに音量へ自然な強弱と微妙な揺らぎを付けます（0%で均一、上げるほど強弱が付きます。書き出しにも反映されます）。マスをタップして音を置きます。ベースとシンセは、置きたい音程の行をタップしてください（1ステップに1音）。iPhoneの方はマナーモード（消音）を解除してくださいね♪</p>
 </div>
 
 <div class="card">
@@ -92,7 +93,7 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 <button id="export" class="big" style="font-size:14px;padding:9px 22px">WAVで書き出す</button>
 <span class="small" id="expmsg"></span>
 </div>
-<p class="small" style="margin:8px 0 0">パスフィルターをオンにすると、ローパスがだんだん開いていく4小節 → 普通の4小節 → ハイパスが強めにかかりっぱなしの4小節 → 普通の2小節 → 最後の2小節でフェードアウト、という構成で書き出します。プレビュー再生でも同じ16小節の流れで確認できます（繰り返します）。再生中にオンにすると、シーケンスの先頭から再生しなおします。</p>
+<p class="small" style="margin:8px 0 0">パスフィルターをオンにすると、ローパスがだんだん開いていく（開き切る前に5小節目の頭で一気に普通に戻る）4小節 → 普通の4小節 → ハイパスがかかりっぱなしの4小節 → 普通の2小節 → 最後の2小節でフェードアウト、という構成で書き出します。プレビュー再生でも同じ16小節の流れで確認できます（繰り返します）。再生中にオンにすると、シーケンスの先頭から再生しなおします。</p>
 <p class="small" id="sectionmsg" style="margin:4px 0 0;color:#ff7eb6"></p>
 <div id="dl"></div>
 </div>
@@ -102,17 +103,17 @@ select{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8
 "use strict";
 const STEPS=16;
 const TRACKS=[
- {id:"kick", name:"キック", color:"#ff7eb6", type:"drum"},
- {id:"snare",name:"スネア", color:"#b48cff", type:"drum"},
- {id:"hat",  name:"ハイハット",color:"#6fd3e7",type:"drum"},
- {id:"bass", name:"ベース", color:"#ffb86b", type:"mel", notes:[48,45,43,40,38,36]},
- {id:"synth",name:"シンセ", color:"#8fe3a8", type:"mel", notes:[72,69,67,64,62,60]},
+ {id:"kick", name:"キック", color:"#ff7eb6", type:"drum", sens:0.5},
+ {id:"snare",name:"スネア", color:"#b48cff", type:"drum", sens:0.8},
+ {id:"hat",  name:"ハイハット",color:"#6fd3e7",type:"drum", sens:1.0},
+ {id:"bass", name:"ベース", color:"#ffb86b", type:"mel", sens:0.7, notes:[48,45,43,40,38,36]},
+ {id:"synth",name:"シンセ", color:"#8fe3a8", type:"mel", sens:0.85, notes:[72,69,67,64,62,60]},
 ];
 const NOTE_NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const noteName=m=>NOTE_NAMES[m%12]+(Math.floor(m/12)-1);
 const midiHz=m=>440*Math.pow(2,(m-69)/12);
 
-let bpm=122, swing=0, volume=0.8;
+let bpm=122, swing=0, volume=0.8, groove=0.25; // groove: ノリ感（ベロシティの揺らぎの強さ 0〜1）
 let passFilterOn=false, liveEqVal=0;
 const timbre={bass:{wave:"sawtooth",bright:50},synth:{wave:"square",bright:50}}; // 音色（波形＋明るさ） // パスフィルター構成（書き出し・プレビュー共通）とライブEQ
 const EXPORT_BARS=16;
@@ -130,25 +131,25 @@ function setPattern(p){
   refreshGrid();
 }
 const PRESETS={
- house:{bpm:122,swing:0,
+ house:{bpm:122,swing:0,groove:25,
   kick:[1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0],
   snare:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],
   hat:[0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,1],
   bass:[-1,-1,36,-1,-1,-1,36,-1,-1,-1,36,-1,-1,-1,43,-1],
   synth:[64,-1,-1,67,-1,-1,69,-1,67,-1,-1,64,-1,-1,62,-1]},
- lofi:{bpm:84,swing:32,
+ lofi:{bpm:84,swing:32,groove:55,
   kick:[1,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0],
   snare:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],
   hat:[1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],
   bass:[36,-1,-1,-1,-1,-1,-1,-1,-1,-1,43,-1,-1,-1,-1,-1],
   synth:[60,-1,-1,-1,64,-1,-1,-1,67,-1,-1,-1,64,-1,-1,-1]},
- techno:{bpm:132,swing:0,
+ techno:{bpm:132,swing:0,groove:20,
   kick:[1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,1],
   snare:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],
   hat:[0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0],
   bass:[-1,36,36,36,-1,36,36,36,-1,36,36,36,-1,38,40,43],
   synth:[72,-1,-1,-1,-1,-1,69,-1,-1,-1,67,-1,-1,-1,-1,-1]},
- chip:{bpm:148,swing:0,
+ chip:{bpm:148,swing:0,groove:15,
   kick:[1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0],
   snare:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1],
   hat:[1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,1],
@@ -239,21 +240,36 @@ function markStep(s){
   TRACKS.forEach(t=>cellEls[t.id].forEach(cells=>cells.forEach((c,i)=>c.classList.toggle("now",i===s))));
 }
 
+/* ---------- ノリ感（ベロシティ） ---------- */
+// 16分音符の位置ごとのアクセント。拍頭が強く、裏や16分の隙間は弱め（ゴーストっぽく）
+const ACCENT=[1.00,0.62,0.86,0.58, 0.96,0.62,0.88,0.60, 1.00,0.62,0.86,0.58, 0.96,0.66,0.90,0.70];
+function hash01(n){ const x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); }
+function velocityFor(track,step,bar){
+  if(groove<=0) return 1;
+  const ti=TRACKS.indexOf(track);
+  const wobble=0.92+0.16*hash01(bar*131+step*17+ti*7); // 小節・拍・トラックごとに少し違う揺らぎ
+  const target=Math.min(1.05,ACCENT[step]*wobble);
+  return 1+(target-1)*groove*track.sens;
+}
+
 /* ---------- 音作り（シンセ合成） ---------- */
 let actx=null, master=null, delaySend=null, passLP=null, passHP=null, passFade=null, liveEq=null;
 function schedulePassFilter(lp,hp,fade,t0,barDur,on){
-  // ローパス4小節（開いていく）→ 普通4小節 → ハイパス強め4小節（かかりっぱなし）→ 普通2小節 → 最後2小節でフェードアウト
+  // ローパス4小節（半分くらいまで開く→5小節目の頭で一気に普通に戻る）→ 普通4小節 → ハイパス4小節（かかりっぱなし）→ 普通2小節 → 最後2小節でフェードアウト
   lp.type="lowpass"; hp.type="highpass"; lp.Q.value=0.9; hp.Q.value=0.9;
   lp.frequency.cancelScheduledValues(t0);
   hp.frequency.cancelScheduledValues(t0);
   fade.gain.cancelScheduledValues(t0);
   if(on){
     lp.frequency.setValueAtTime(350,t0);
-    lp.frequency.exponentialRampToValueAtTime(18000,t0+barDur*4);
+    // 4小節かけて開いていくが開き切らず、まだ半分くらいかかった状態（約2.8kHz）まで
+    lp.frequency.exponentialRampToValueAtTime(2800,t0+barDur*4);
+    // 5小節目になった瞬間に普通（全開）へ戻す（クリック防止に5msだけ使う）
+    lp.frequency.linearRampToValueAtTime(20000,t0+barDur*4+0.005);
     hp.frequency.setValueAtTime(20,t0);
     hp.frequency.setValueAtTime(20,t0+barDur*8);
-    hp.frequency.exponentialRampToValueAtTime(2000,t0+barDur*8+barDur/4);
-    hp.frequency.setValueAtTime(2000,t0+barDur*12);
+    hp.frequency.exponentialRampToValueAtTime(1200,t0+barDur*8+barDur/4);
+    hp.frequency.setValueAtTime(1200,t0+barDur*12);
     hp.frequency.exponentialRampToValueAtTime(20,t0+barDur*12+barDur/4);
     fade.gain.setValueAtTime(1,t0);
     fade.gain.setValueAtTime(1,t0+barDur*14);
@@ -307,67 +323,68 @@ function envGain(ctx,dest,t,peak,dec){
   g.gain.exponentialRampToValueAtTime(0.001,t+dec);
   g.connect(dest); return g;
 }
-function playKick(ctx,dest,t){
-  const o=ctx.createOscillator(), g=envGain(ctx,dest,t,1.0,0.28);
+function playKick(ctx,dest,t,vel=1){
+  const o=ctx.createOscillator(), g=envGain(ctx,dest,t,1.0*vel,0.28);
   o.type="sine";
   o.frequency.setValueAtTime(160,t);
   o.frequency.exponentialRampToValueAtTime(44,t+0.11);
   o.connect(g); o.start(t); o.stop(t+0.3);
 }
-function playSnare(ctx,dest,t){
+function playSnare(ctx,dest,t,vel=1){
   const n=ctx.createBufferSource(); n.buffer=noiseBuffer(ctx);
   const bp=ctx.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=1900; bp.Q.value=0.8;
-  const g=envGain(ctx,dest,t,0.7,0.16);
+  const g=envGain(ctx,dest,t,0.7*vel,0.16);
   n.connect(bp); bp.connect(g); n.start(t); n.stop(t+0.2);
   const o=ctx.createOscillator(); o.type="triangle"; o.frequency.value=190;
-  const g2=envGain(ctx,dest,t,0.45,0.09);
+  const g2=envGain(ctx,dest,t,0.45*vel,0.09);
   o.connect(g2); o.start(t); o.stop(t+0.1);
 }
-function playHat(ctx,dest,t,open){
+function playHat(ctx,dest,t,open,vel=1){
   const n=ctx.createBufferSource(); n.buffer=noiseBuffer(ctx);
   const hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=7500;
-  const g=envGain(ctx,dest,t,open?0.32:0.24,open?0.3:0.05);
+  const g=envGain(ctx,dest,t,(open?0.32:0.24)*vel,open?0.3:0.05);
   n.connect(hp); hp.connect(g); n.start(t); n.stop(t+(open?0.35:0.08));
 }
-function playBass(ctx,dest,t,midi){
+function playBass(ctx,dest,t,midi,vel=1){
   const tb=timbre.bass;
   const o=ctx.createOscillator(); o.type=tb.wave; o.frequency.value=midiHz(midi);
   const f=ctx.createBiquadFilter(); f.type="lowpass"; f.Q.value=6;
   const cut=150*Math.pow(6000/150,tb.bright/100);
   f.frequency.setValueAtTime(cut,t);
   f.frequency.exponentialRampToValueAtTime(Math.max(60,cut/5),t+0.22);
-  const g=envGain(ctx,dest,t,{sawtooth:0.55,square:0.45,triangle:0.7,sine:0.85}[tb.wave],0.3);
+  const g=envGain(ctx,dest,t,{sawtooth:0.55,square:0.45,triangle:0.7,sine:0.85}[tb.wave]*vel,0.3);
   o.connect(f); f.connect(g); o.start(t); o.stop(t+0.32);
 }
-function playSynth(ctx,dest,t,midi,send){
+function playSynth(ctx,dest,t,midi,send,vel=1){
   const tb=timbre.synth;
   const o=ctx.createOscillator(); o.type=tb.wave; o.frequency.value=midiHz(midi);
   const f=ctx.createBiquadFilter(); f.type="lowpass";
   f.frequency.value=600*Math.pow(9000/600,tb.bright/100);
-  const g=envGain(ctx,dest,t,{square:0.16,sawtooth:0.12,triangle:0.22,sine:0.26}[tb.wave],0.34);
+  const g=envGain(ctx,dest,t,{square:0.16,sawtooth:0.12,triangle:0.22,sine:0.26}[tb.wave]*vel,0.34);
   o.connect(f); f.connect(g);
   if(send){ const s=ctx.createGain(); s.gain.value=0.6; g.connect(s); s.connect(send); }
   o.start(t); o.stop(t+0.36);
 }
-function playSample(ctx,dest,t,buf){
+function playSample(ctx,dest,t,buf,vel=1){
   const src=ctx.createBufferSource(); src.buffer=buf;
-  const g=ctx.createGain(); g.gain.value=0.95;
+  const g=ctx.createGain(); g.gain.value=0.95*vel;
   src.connect(g); g.connect(dest); src.start(t);
 }
-function scheduleStep(ctx,dest,send,step,t){
+function scheduleStep(ctx,dest,send,step,t,bar=0){
   TRACKS.forEach(tr=>{
     if(muted[tr.id]) return;
+    const vel=velocityFor(tr,step,bar);
     if(tr.type==="drum"){
       if(!state[tr.id][step]) return;
-      if(buffers[tr.id]) playSample(ctx,dest,t,buffers[tr.id]);
-      else if(tr.id==="kick") playKick(ctx,dest,t);
-      else if(tr.id==="snare") playSnare(ctx,dest,t);
-      else playHat(ctx,dest,t,step%4===2);
+      if(buffers[tr.id]) playSample(ctx,dest,t,buffers[tr.id],vel);
+      else if(tr.id==="kick") playKick(ctx,dest,t,vel);
+      else if(tr.id==="snare") playSnare(ctx,dest,t,vel);
+      else playHat(ctx,dest,t,step%4===2,vel);
     }else{
       const m=state[tr.id][step];
       if(m<0) return;
-      if(tr.id==="bass") playBass(ctx,dest,t,m);
-      else playSynth(ctx,dest,t,m,send);
+      if(tr.id==="bass") playBass(ctx,dest,t,m,vel);
+      else playSynth(ctx,dest,t,m,send,vel);
     }
   });
 }
@@ -399,7 +416,7 @@ function scheduler(){
     }
     const pos=sweepPos;
     sweepPos=(sweepPos+1)%(STEPS*sweepBars());
-    scheduleStep(actx,master,delaySend,curStep,t);
+    scheduleStep(actx,master,delaySend,curStep,t,Math.floor(pos/STEPS));
     stepQueue.push({step:curStep,time:t,pos:pos});
     nextTime += stepDur();
     curStep = (curStep+1)%STEPS;
@@ -414,7 +431,7 @@ function drawLoop(){
     const sm=document.getElementById("sectionmsg");
     if(passFilterOn){
       const bar=Math.floor(q.pos/STEPS)+1;
-      const sec=bar<=4?"ローパス（開いていく）":bar<=8?"普通":bar<=12?"ハイパス（強め・かかりっぱなし）":bar<=14?"普通":"フェードアウト";
+      const sec=bar<=4?"ローパス（開いていく）":bar<=8?"普通":bar<=12?"ハイパス（かかりっぱなし）":bar<=14?"普通":"フェードアウト";
       sm.textContent="♪ いま "+bar+" / 16小節目："+sec;
     }else sm.textContent="";
   }
@@ -448,6 +465,7 @@ document.addEventListener("keydown",e=>{
 const $=id=>document.getElementById(id);
 $("bpm").oninput=e=>{ bpm=+e.target.value; $("bpmv").textContent=bpm; };
 $("swing").oninput=e=>{ swing=+e.target.value; $("swingv").textContent=swing+"%"; };
+$("groove").oninput=e=>{ groove=+e.target.value/100; $("groovev").textContent=e.target.value+"%"; };
 $("vol").oninput=e=>{ volume=+e.target.value/100; $("volv").textContent=e.target.value; if(master) master.gain.value=volume; };
 /* パスフィルター オン／オフ */
 $("passfilter").onclick=()=>{
@@ -482,6 +500,7 @@ function applyPreset(name){
     bpm=p.bpm; swing=p.swing;
     $("bpm").value=bpm; $("bpmv").textContent=bpm;
     $("swing").value=swing; $("swingv").textContent=swing+"%";
+    if(p.groove!==undefined){ groove=p.groove/100; $("groove").value=p.groove; $("groovev").textContent=p.groove+"%"; }
   }
   setPattern(p);
 }
@@ -511,6 +530,7 @@ $("random").onclick=()=>{
   swing=R()<0.3 ? pick([12,20,28,36]) : 0;
   $("bpm").value=bpm; $("bpmv").textContent=bpm;
   $("swing").value=swing; $("swingv").textContent=swing+"%";
+  const gv=pick([15,30,45,60]); groove=gv/100; $("groove").value=gv; $("groovev").textContent=gv+"%";
   ["bass","synth"].forEach(id=>{
     timbre[id].wave=pick(["sawtooth","square","triangle","sine"]);
     $("wave-"+id).value=timbre[id].wave;
@@ -573,7 +593,7 @@ $("export").onclick=async()=>{
     send.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(out);
     for(let b=0;b<bars;b++) for(let s=0;s<STEPS;s++){
       const t=0.05+(b*STEPS+s)*stepDur()+(s%2===1?swing/100*stepDur():0);
-      scheduleStep(oc,out,send,s,t);
+      scheduleStep(oc,out,send,s,t,b);
     }
     const rendered=await oc.startRendering();
     const blob=encodeWav(rendered);
