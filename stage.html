@@ -12,8 +12,16 @@ header a{margin-left:auto;color:#9aa0ae;text-decoration:none;font-size:13px}
 header a:hover{color:#ff7eb6}
 main{max-width:1060px;margin:0 auto;padding:12px 16px 40px}
 .stage-wrap{position:relative;background:#000;border:1px solid #2c2f38;border-radius:12px;overflow:hidden;box-shadow:0 0 42px rgba(190,60,255,.18)}
-#ytPlayer{position:absolute;left:31.25%;top:20.833%;width:37.5%;height:50%;border:0;z-index:1;display:none;background:#000}
-canvas{position:relative;z-index:2;display:block;width:100%;height:auto;aspect-ratio:16/9;background:transparent;pointer-events:none}
+#ytPlayer{position:absolute;left:31.25%;top:20.833%;width:37.5%;height:50%;border:0;z-index:1;display:none;background:#000;filter:saturate(1.5) contrast(1.13) brightness(1.04) sepia(.22) hue-rotate(-8deg)}
+/* YouTube映像の上に重ねるアナログ風フィルタ（走査線・色にじみ・ローリングバー・粒状ノイズ） */
+#analogFx{position:absolute;left:31.25%;top:20.833%;width:37.5%;height:50%;z-index:2;pointer-events:none;display:none;overflow:hidden;background:repeating-linear-gradient(0deg,rgba(0,0,0,.30) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(255,0,80,.06) 0 1px,rgba(0,255,255,.06) 1px 2px,transparent 2px 3px);box-shadow:inset 0 0 64px rgba(0,0,0,.55),inset 3px 0 0 rgba(255,0,80,.20),inset -3px 0 0 rgba(0,255,255,.20);animation:analogFlicker .9s steps(3) infinite}
+#analogFx::before{content:"";position:absolute;left:0;right:0;top:-22%;height:20%;background:linear-gradient(180deg,transparent,rgba(255,255,255,.11),rgba(0,0,0,.14),transparent);animation:analogRoll 7s linear infinite}
+#analogFx::after{content:"";position:absolute;inset:-6px;opacity:.16;background:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,rgba(0,0,0,.5) 0 1px,transparent 1px 3px);animation:analogNoise .18s steps(2) infinite alternate}
+@keyframes analogRoll{to{transform:translateY(640%)}}
+@keyframes analogFlicker{0%,100%{opacity:1}34%{opacity:.94}67%{opacity:.98}}
+@keyframes analogNoise{from{transform:translate(0,0)}to{transform:translate(3px,-2px)}}
+@media(prefers-reduced-motion:reduce){#analogFx,#analogFx::before,#analogFx::after{animation:none}}
+canvas{position:relative;z-index:3;display:block;width:100%;height:auto;aspect-ratio:16/9;background:transparent;pointer-events:none}
 .ytrow{display:flex;flex-wrap:wrap;gap:8px}
 .ytrow input{flex:1 1 260px;background:#101118;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px}
 .ytrow input:focus{outline:none;border-color:#ff7eb6}
@@ -34,11 +42,11 @@ button.on .key{background:#ff7eb6;color:#2a0d1a;border-color:#ffb3d1}
 <body>
 <header><h1>ライブ<span class="pink">照明体験</span></h1><span class="sub">レイヤーを切り替えて、照明さん気分♪</span><a href="index.html">← ホムペへ戻る</a></header>
 <main>
-<div class="stage-wrap"><iframe id="ytPlayer" title="背面スクリーンのYouTube動画" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><canvas id="stage" width="1280" height="720" aria-label="ライブステージの照明シミュレーション"></canvas></div>
+<div class="stage-wrap"><iframe id="ytPlayer" title="背面スクリーンのYouTube動画" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><div id="analogFx" aria-hidden="true"></div><canvas id="stage" width="1280" height="720" aria-label="ライブステージの照明シミュレーション"></canvas></div>
 <section class="card">
 <h2>＊ 背面スクリーンにYouTubeを流す</h2>
 <div class="ytrow"><input id="ytUrl" type="url" inputmode="url" placeholder="YouTubeのURLを貼ってね♪" aria-label="YouTubeのURL"><button type="button" id="ytLoad">▶ 読み込む</button><button type="button" id="ytClear">消す</button></div>
-<p class="note" id="ytStatus">URLを貼って「読み込む」を押すと、背面スクリーンで音付き再生します。照明レイヤーはその上に重なります。音が出ないときは動画をタップしてください。埋め込み不可の動画は再生できない場合があります。</p>
+<p class="note" id="ytStatus">URLを貼って「読み込む」を押すと、背面スクリーンで音付き再生します。照明レイヤーはその上に重なります。映像には少し荒いアナログ風フィルタがかかります。音が出ないときは動画をタップしてください。埋め込み不可の動画は再生できない場合があります。</p>
 </section>
 <section class="card">
 <h2>＊ 照明レイヤー（キーボードでも切り替えられます）</h2>
@@ -52,7 +60,7 @@ button.on .key{background:#ff7eb6;color:#2a0d1a;border-color:#ffb3d1}
 <button type="button" id="colorBtn"><span class="key">C</span>色替え：<span id="colorName">紫</span></button>
 <button type="button" id="fullBtn"><span class="key">F</span>全画面</button>
 </div>
-<p class="note">数字キー 1〜8 で各レイヤー、C で色替え、A でオートショー、B で暗転、F で全画面です。スマホではボタンをタップしてください。ストロボが苦手な方はオフのままでどうぞ。端末の「視差効果を減らす」がオンの場合は、ストロボは弱めの光、銀テープは少なめ・ゆっくりになります。</p>
+<p class="note">数字キー 1〜8 で各レイヤー、C で色替え、A でオートショー、B で暗転、F で全画面です。スマホではボタンをタップしてください。ストロボが苦手な方はオフのままでどうぞ。端末の「視差効果を減らす」がオンの場合は、ストロボは弱めの光、銀テープは少なめになります。銀テープはオンにした瞬間に左右から噴き上がるクラッカー単発仕様です。</p>
 </section>
 </main>
 <script>
@@ -70,7 +78,7 @@ const LAYERS=[
  {id:"strobe",key:"5",label:"ストロボ",on:false},
  {id:"smoke",key:"6",label:"スモーク",on:true},
  {id:"audience",key:"7",label:"ペンライト観客",on:true},
- {id:"confetti",key:"8",label:"銀テープ",on:false},
+ {id:"confetti",key:"8",label:"銀テープ（クラッカー）",on:false},
 ];
 const state={};LAYERS.forEach(l=>state[l.id]=l.on);
 const PALETTES=[
@@ -134,18 +142,13 @@ addEventListener("keydown",e=>{
 });
 // ---- 観客・紙吹雪の素 ----
 const crowd=[];
-for(let i=0;i<90;i++){
- const row=i<34?0:(i<64?1:2);
+for(let i=0;i<64;i++){
+ const row=i<24?0:(i<46?1:2);
  crowd.push({x:20+Math.random()*(W-40),y:612+row*38+Math.random()*14,r:24+row*7+Math.random()*8,
   stick:Math.random()<0.55,hue:[350,330,210,140,45,280][i%6],ph:Math.random()*6.28});
 }
 crowd.sort((a,b)=>a.y-b.y);
 const confetti=[];
-function spawnConfetti(n,spread){
- for(let i=0;i<(n===undefined?3:n);i++)confetti.push({x:Math.random()*W,y:spread?Math.random()*H*0.72:-20-Math.random()*80,
-  vx:(Math.random()-0.5)*1.6,vy:(2+Math.random()*2.4)*(reduced?0.55:1),rot:Math.random()*6.28,vr:(Math.random()-0.5)*0.25*(reduced?0.5:1),
-  hue:[330,45,200,280,150][Math.floor(Math.random()*5)],silver:Math.random()<0.4});
-}
 function hsla(h,s,l,a){return "hsla("+h+","+s+"%,"+l+"%,"+a+")";}
 function beam(x1,y1,x2,y2,width,color){
  const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
@@ -186,7 +189,7 @@ function drawScreen(t,P){
    ctx.beginPath();ctx.moveTo(bx,sy+sh);ctx.lineTo(bx+90,sy);ctx.lineTo(bx+170,sy);ctx.lineTo(bx+80,sy+sh);ctx.fill();
   }
   // キラキラ
-  for(let i=0;i<36;i++){
+  for(let i=0;i<20;i++){
    const px=sx+((i*137)%sw),py=sy+((i*89)%sh),tw=0.35+0.65*Math.abs(Math.sin(t*2+i));
    ctx.fillStyle="rgba(255,255,255,"+(0.5*tw)+")";
    ctx.beginPath();ctx.arc(px,py,2.2*tw+0.6,0,6.29);ctx.fill();
@@ -199,9 +202,9 @@ function drawScreen(t,P){
    ctx.drawImage(miyu,sx+sw/2-iw/2,sy+sh-ih+8,iw,ih);
    ctx.globalAlpha=1;
   }
-  ctx.fillStyle="rgba(255,255,255,.95)";ctx.font="bold 30px sans-serif";ctx.textAlign="center";
-  ctx.shadowColor=hsla(P.hue,100,60,0.9);ctx.shadowBlur=16;
-  ctx.fillText("＊ みゆ ＊",sx+sw/2,sy+42);ctx.shadowBlur=0;
+  ctx.font="bold 30px sans-serif";ctx.textAlign="center";
+  ctx.fillStyle=hsla(P.hue,100,72,0.55);ctx.fillText("＊ みゆ ＊",sx+sw/2+2,sy+44);
+  ctx.fillStyle="rgba(255,255,255,.95)";ctx.fillText("＊ みゆ ＊",sx+sw/2,sy+42);
   // 走査線
   ctx.fillStyle="rgba(0,0,0,.13)";
   for(let y=sy;y<sy+sh;y+=5)ctx.fillRect(sx,y,sw,2);
@@ -209,11 +212,23 @@ function drawScreen(t,P){
  }
  ctx.strokeStyle="rgba(255,255,255,.22)";ctx.lineWidth=2;ctx.strokeRect(sx,sy,sw,sh);
 }
+// トラスの骨組みは静的なので一度だけ描いて使い回す（毎フレームの線描画を削減）
+const trussCv=document.createElement("canvas");trussCv.width=W;trussCv.height=H;
+(function(){
+ const c=trussCv.getContext("2d");
+ c.strokeStyle="rgba(190,195,215,.5)";c.lineWidth=3;
+ [58,92].forEach(y=>{c.beginPath();c.moveTo(60,y);c.lineTo(W-60,y);c.stroke();});
+ c.lineWidth=1.6;c.strokeStyle="rgba(190,195,215,.32)";
+ for(let x=60;x<W-60;x+=56){c.beginPath();c.moveTo(x,58);c.lineTo(x+28,92);c.lineTo(x+56,58);c.stroke();}
+ [150,W-150].forEach(x=>{
+  c.strokeStyle="rgba(190,195,215,.4)";c.lineWidth=3;
+  c.beginPath();c.moveTo(x-16,120);c.lineTo(x-16,540);c.moveTo(x+16,120);c.lineTo(x+16,540);c.stroke();
+  c.lineWidth=1.4;
+  for(let y=120;y<540;y+=52){c.beginPath();c.moveTo(x-16,y);c.lineTo(x+16,y+26);c.lineTo(x-16,y+52);c.stroke();}
+ });
+})();
 function drawTruss(t,P){
- ctx.strokeStyle="rgba(190,195,215,.5)";ctx.lineWidth=3;
- [58,92].forEach(y=>{ctx.beginPath();ctx.moveTo(60,y);ctx.lineTo(W-60,y);ctx.stroke();});
- ctx.lineWidth=1.6;ctx.strokeStyle="rgba(190,195,215,.32)";
- for(let x=60;x<W-60;x+=56){ctx.beginPath();ctx.moveTo(x,58);ctx.lineTo(x+28,92);ctx.lineTo(x+56,58);ctx.stroke();}
+ ctx.drawImage(trussCv,0,0);
  // 吊りライトの列
  for(let i=0;i<14;i++){
   const x=110+i*82,on=state.spot||state.wash;
@@ -221,24 +236,17 @@ function drawTruss(t,P){
   ctx.beginPath();ctx.arc(x,104,6,0,6.29);ctx.fill();
   if(on){ctx.fillStyle="rgba(255,240,200,.22)";ctx.beginPath();ctx.arc(x,104,17,0,6.29);ctx.fill();}
  }
- // サイドタワー
- [150,W-150].forEach(x=>{
-  ctx.strokeStyle="rgba(190,195,215,.4)";ctx.lineWidth=3;
-  ctx.beginPath();ctx.moveTo(x-16,120);ctx.lineTo(x-16,540);ctx.moveTo(x+16,120);ctx.lineTo(x+16,540);ctx.stroke();
-  ctx.lineWidth=1.4;
-  for(let y=120;y<540;y+=52){ctx.beginPath();ctx.moveTo(x-16,y);ctx.lineTo(x+16,y+26);ctx.lineTo(x-16,y+52);ctx.stroke();}
- });
 }
 function drawWash(t,P){
  // 縦LEDバー
  [178,W-178].forEach(function(x,side){
   for(let i=0;i<16;i++){
    const y=190+i*21,blink=0.55+0.45*Math.sin(t*6+i*0.9+side*3);
+   ctx.fillStyle=hsla(P.hue,100,62,0.22*blink);
+   ctx.fillRect(x-8,y-3,16,19);
    ctx.fillStyle=hsla(i%3?P.hue:0,100,62,0.9*blink);
-   ctx.shadowColor=hsla(P.hue,100,60,1);ctx.shadowBlur=14;
    ctx.fillRect(x-4,y,8,13);
   }
-  ctx.shadowBlur=0;
  });
  ctx.globalCompositeOperation="lighter";
  beam(150,300,520,560,150,"hsla("+P.hue+",100%,64%,A)");
@@ -266,18 +274,25 @@ function drawLaser(t,P){
  const sweep=Math.sin(t*1.35)*(reduced?0.06:0.30);
  // 左側の発射口を定義し、右側は角度を鏡写しにして左右対称に大量に出す
  const pairs=[{x:92,y:478,base:-0.62},{x:150,y:186,base:0.42},{x:330,y:108,base:0.98}];
+ const lines=[[],[]]; // hueごとにまとめて一括ストローク（本数はそのまま42本）
  pairs.forEach(function(o,oi){
   for(let i=-3;i<=3;i++){
    const ang=o.base+sweep*(oi%2?-1:1)+i*0.145;
-   const hue=(i+3)%2?P.sub:P.hue;
+   const gi=(i+3)%2;
    [[o.x,ang],[W-o.x,Math.PI-ang]].forEach(function(sd){
-    const ex=sd[0]+Math.cos(sd[1])*1250,ey=o.y+Math.sin(sd[1])*1250;
-    ctx.strokeStyle=hsla(hue,100,66,0.14);ctx.lineWidth=7;
-    ctx.beginPath();ctx.moveTo(sd[0],o.y);ctx.lineTo(ex,ey);ctx.stroke();
-    ctx.strokeStyle=hsla(hue,100,82,0.78);ctx.lineWidth=1.8;
-    ctx.beginPath();ctx.moveTo(sd[0],o.y);ctx.lineTo(ex,ey);ctx.stroke();
+    lines[gi].push([sd[0],o.y,sd[0]+Math.cos(sd[1])*1250,o.y+Math.sin(sd[1])*1250]);
    });
   }
+ });
+ [P.hue,P.sub].forEach(function(hue,gi){
+  [[7,66,0.14],[1.8,82,0.78]].forEach(function(st){
+   ctx.strokeStyle=hsla(hue,100,st[1],st[2]);ctx.lineWidth=st[0];
+   ctx.beginPath();
+   lines[gi].forEach(function(l){ctx.moveTo(l[0],l[1]);ctx.lineTo(l[2],l[3]);});
+   ctx.stroke();
+  });
+ });
+ pairs.forEach(function(o){
   [o.x,W-o.x].forEach(function(x){
    ctx.fillStyle=hsla(P.hue,100,80,1);
    ctx.beginPath();ctx.arc(x,o.y,5,0,6.29);ctx.fill();
@@ -287,14 +302,20 @@ function drawLaser(t,P){
  });
  ctx.globalCompositeOperation="source-over";
 }
+// スモークはグラデーションを一度だけ描いたスプライトを使い回す
+const smokeCv=document.createElement("canvas");smokeCv.width=smokeCv.height=256;
+(function(){
+ const c=smokeCv.getContext("2d");
+ const g=c.createRadialGradient(128,128,0,128,128,128);
+ g.addColorStop(0,"rgba(225,228,245,.16)");g.addColorStop(1,"rgba(225,228,245,0)");
+ c.fillStyle=g;c.fillRect(0,0,256,256);
+})();
 function drawSmoke(t){
- for(let i=0;i<16;i++){
+ for(let i=0;i<10;i++){
   const x=((i*173+t*(14+i%4*5))%(W+320))-160;
   const y=300+((i*67)%250)+Math.sin(t*0.5+i)*16;
   const r=110+(i%4)*46;
-  const g=ctx.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,"rgba(225,228,245,.13)");g.addColorStop(1,"rgba(225,228,245,0)");
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,6.29);ctx.fill();
+  ctx.drawImage(smokeCv,x-r,y-r,r*2,r*2);
  }
 }
 function drawMiyu(t,P,beat){
@@ -324,25 +345,34 @@ function drawMiyu(t,P,beat){
  ctx.restore();
 }
 function drawAudience(t){
+ // ペンライトは色ごとにまとめて描く（shadowBlurは使わない）
+ const sticks={};
  crowd.forEach(function(c){
-  if(c.stick){
-   const sway=reduced?0:Math.sin(t*3.4+c.ph)*0.5;
-   const sx=c.x+Math.sin(sway)*34,sy=c.y-c.r-52-Math.abs(Math.cos(sway))*10;
-   ctx.strokeStyle=hsla(c.hue,100,66,0.95);ctx.lineWidth=7;ctx.lineCap="round";
-   ctx.shadowColor=hsla(c.hue,100,62,1);ctx.shadowBlur=16;
-   ctx.beginPath();ctx.moveTo(c.x,c.y-c.r+8);ctx.lineTo(sx,sy);ctx.stroke();
-   ctx.shadowBlur=0;
-  }
-  ctx.fillStyle="#05050a";
-  ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,6.29);ctx.fill();
-  ctx.beginPath();ctx.ellipse(c.x,c.y+c.r*1.25,c.r*1.45,c.r*0.95,0,0,6.29);ctx.fill();
+  if(!c.stick)return;
+  const sway=reduced?0:Math.sin(t*3.4+c.ph)*0.5;
+  (sticks[c.hue]=sticks[c.hue]||[]).push([c.x,c.y-c.r+8,
+   c.x+Math.sin(sway)*34,c.y-c.r-52-Math.abs(Math.cos(sway))*10]);
  });
+ ctx.lineCap="round";
+ Object.keys(sticks).forEach(function(hue){
+  [[13,0.20],[7,0.95]].forEach(function(st){
+   ctx.strokeStyle=hsla(hue,100,66,st[1]);ctx.lineWidth=st[0];
+   ctx.beginPath();
+   sticks[hue].forEach(function(l){ctx.moveTo(l[0],l[1]);ctx.lineTo(l[2],l[3]);});
+   ctx.stroke();
+  });
+ });
+ // 頭と肩は一つのパスでまとめて塗る
+ ctx.fillStyle="#05050a";ctx.beginPath();
+ crowd.forEach(function(c){
+  ctx.moveTo(c.x+c.r,c.y);ctx.arc(c.x,c.y,c.r,0,6.29);
+  ctx.moveTo(c.x+c.r*1.45,c.y+c.r*1.25);ctx.ellipse(c.x,c.y+c.r*1.25,c.r*1.45,c.r*0.95,0,0,6.29);
+ });
+ ctx.fill();
 }
-let crackerFlash=0;
+// 銀テープはオンにした瞬間のクラッカー単発のみ（フラッシュなし・常時スポーンなし）
 function spawnCracker(){
- crackerFlash=1;
- spawnConfetti(reduced?24:50,true);
- const n=reduced?36:110;
+ const n=reduced?26:70;
  [-1,1].forEach(function(side){
   const ox=side<0?6:W-6,oy=H*0.74,dir=side<0?1:-1;
   for(let i=0;i<n;i++)confetti.push({x:ox,y:oy,
@@ -350,35 +380,22 @@ function spawnCracker(){
    rot:Math.random()*6.28,vr:(Math.random()-0.5)*0.35*(reduced?0.5:1),
    len:18+Math.random()*16,gold:Math.random()<0.5,silver:Math.random()<0.5});
  });
+ if(confetti.length>300)confetti.splice(0,confetti.length-300);
 }
 function drawConfetti(t){
- if(state.confetti)spawnConfetti(reduced?(Math.random()<0.3?1:0):3);
  for(let i=confetti.length-1;i>=0;i--){
   const c=confetti[i];
-  if(c.grav){c.vy+=c.grav;c.vx*=c.drag;c.vy*=0.995;}
-  c.x+=c.vx+Math.sin(c.rot*3)*(c.grav?0.3:0.8);c.y+=c.vy;c.rot+=c.vr;
+  c.vy+=c.grav;c.vx*=c.drag;c.vy*=0.995;
+  c.x+=c.vx+Math.sin(c.rot*3)*0.3;c.y+=c.vy;c.rot+=c.vr;
   if(c.y>H+24||c.x<-48||c.x>W+48){confetti.splice(i,1);continue;}
   ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot);
-  ctx.fillStyle=c.gold?"rgba(255,198,64,.95)":(c.silver?"rgba(232,238,248,.94)":hsla(c.hue,95,66,0.92));
-  const len=c.len||22;
-  ctx.fillRect(-len/2,-2.4,len,4.8);ctx.restore();
- }
- if(crackerFlash>0){
-  ctx.fillStyle="rgba(255,255,255,"+((reduced?0.14:0.45)*crackerFlash)+")";
-  ctx.fillRect(0,0,W,H);
-  ctx.globalCompositeOperation="lighter";
-  [6,W-6].forEach(function(x){
-   const g=ctx.createRadialGradient(x,H*0.74,0,x,H*0.74,190);
-   g.addColorStop(0,"rgba(255,220,140,"+(0.55*crackerFlash)+")");
-   g.addColorStop(1,"rgba(255,220,140,0)");
-   ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,H*0.74,190,0,6.29);ctx.fill();
-  });
-  ctx.globalCompositeOperation="source-over";
-  crackerFlash=Math.max(0,crackerFlash-0.045);
+  ctx.fillStyle=c.gold?"rgba(255,198,64,.95)":(c.silver?"rgba(232,238,248,.94)":"rgba(255,150,200,.92)");
+  ctx.fillRect(-c.len/2,-2.4,c.len,4.8);ctx.restore();
  }
 }
 // ---- 背面スクリーンのYouTube ----
-function syncYt(){ytFrame.style.display=(ytActive&&state.screen)?"block":"none";}
+const analogFx=document.getElementById("analogFx");
+function syncYt(){const show=ytActive&&state.screen;ytFrame.style.display=show?"block":"none";analogFx.style.display=show?"block":"none";}
 function parseYouTubeId(str){
  str=(str||"").trim();
  if(/^[A-Za-z0-9_-]{11}$/.test(str))return str;
@@ -392,7 +409,7 @@ function loadYouTube(){
  ytActive=true;
  ytFrame.src="https://www.youtube-nocookie.com/embed/"+id+"?autoplay=1&rel=0&playsinline=1";
  blackout=false;setLayer("screen",true);syncYt();
- ytStatus.textContent="背面スクリーンで再生中です♪ 音が出ないときは動画をタップしてください。照明レイヤーはその上に重なります。";
+ ytStatus.textContent="背面スクリーンで再生中です♪ 音が出ないときは動画をタップしてください。照明レイヤーはその上に重なり、映像にはアナログ風フィルタがかかります。";
 }
 document.getElementById("ytLoad").addEventListener("click",loadYouTube);
 ytUrl.addEventListener("keydown",e=>{if(e.key==="Enter")loadYouTube();});
@@ -400,6 +417,11 @@ document.getElementById("ytClear").addEventListener("click",()=>{
  ytActive=false;ytFrame.removeAttribute("src");syncYt();
  ytStatus.textContent="背面スクリーンを元に戻しました。URLを貼って「読み込む」を押すと、また流せます。";
 });
+const bgGrad=ctx.createLinearGradient(0,0,0,H);
+bgGrad.addColorStop(0,"#0d0a1c");bgGrad.addColorStop(0.65,"#080614");bgGrad.addColorStop(1,"#030308");
+const bgGradBlack=ctx.createLinearGradient(0,0,0,H);
+bgGradBlack.addColorStop(0,"#030308");bgGradBlack.addColorStop(0.65,"#080614");bgGradBlack.addColorStop(1,"#030308");
+const washGrads=[];
 let lastAutoStep=-1;
 function autoShow(t){
  if(!auto)return;
@@ -422,15 +444,14 @@ function frame(ms){
  // （寄りみゆ含む）が不透明なまま残り、下のiframe映像を隠してしまう
  ctx.clearRect(0,0,W,H);
  // 会場
- const bg=ctx.createLinearGradient(0,0,0,H);
- bg.addColorStop(0,blackout?"#030308":"#0d0a1c");bg.addColorStop(0.65,"#080614");bg.addColorStop(1,"#030308");
- ctx.fillStyle=bg;
+ ctx.fillStyle=blackout?bgGradBlack:bgGrad;
  if(ytActive&&state.screen){ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(400,150,480,360);ctx.fill("evenodd");}
  else ctx.fillRect(0,0,W,H);
  if(state.wash&&!blackout){
-  const g=ctx.createRadialGradient(W/2,330,60,W/2,330,760);
-  g.addColorStop(0,hsla(P.hue,95,46,0.30));g.addColorStop(1,hsla(P.hue,95,46,0));
-  ctx.fillStyle=g;
+  ctx.fillStyle=washGrads[pal]||(washGrads[pal]=(function(){
+   const g=ctx.createRadialGradient(W/2,330,60,W/2,330,760);
+   g.addColorStop(0,hsla(P.hue,95,46,0.30));g.addColorStop(1,hsla(P.hue,95,46,0));
+   return g;})());
   // YouTube表示中は背面スクリーンの矩形をくり抜き、映像を薄暗くしない
   if(ytActive&&state.screen){ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(400,150,480,360);ctx.fill("evenodd");}
   else ctx.fillRect(0,0,W,H);
@@ -449,8 +470,8 @@ function frame(ms){
    const pulse=Math.max(0,Math.sin(t*Math.PI*2/0.9375));
    ctx.fillStyle="rgba(255,255,255,"+(0.13*pulse*pulse)+")";ctx.fillRect(0,0,W,H);
   }else{
-   const ph=t%0.234375;
-   if(ph<0.045){ctx.fillStyle="rgba(255,255,255,.42)";ctx.fillRect(0,0,W,H);}
+   const ph=t%0.1; // 約10Hzで速く点滅
+   if(ph<0.028){ctx.fillStyle="rgba(255,255,255,.42)";ctx.fillRect(0,0,W,H);}
   }
  }
  if(blackout){ctx.fillStyle="rgba(0,0,5,.55)";ctx.fillRect(0,0,W,H);
