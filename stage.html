@@ -418,6 +418,9 @@ function autoShow(t){
 function frame(ms){
  const t=ms/1000,P=PALETTES[pal],beat=t/0.46875;
  autoShow(t);
+ // 前フレームを必ず消す。消さないとYouTube読み込み前の背面スクリーン
+ // （寄りみゆ含む）が不透明なまま残り、下のiframe映像を隠してしまう
+ ctx.clearRect(0,0,W,H);
  // 会場
  const bg=ctx.createLinearGradient(0,0,0,H);
  bg.addColorStop(0,blackout?"#030308":"#0d0a1c");bg.addColorStop(0.65,"#080614");bg.addColorStop(1,"#030308");
@@ -427,7 +430,10 @@ function frame(ms){
  if(state.wash&&!blackout){
   const g=ctx.createRadialGradient(W/2,330,60,W/2,330,760);
   g.addColorStop(0,hsla(P.hue,95,46,0.30));g.addColorStop(1,hsla(P.hue,95,46,0));
-  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=g;
+  // YouTube表示中は背面スクリーンの矩形をくり抜き、映像を薄暗くしない
+  if(ytActive&&state.screen){ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(400,150,480,360);ctx.fill("evenodd");}
+  else ctx.fillRect(0,0,W,H);
  }
  drawScreen(t,P);
  if(state.wash)drawWash(t,P);
