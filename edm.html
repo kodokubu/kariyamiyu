@@ -61,13 +61,13 @@ progress{width:180px;accent-color:#ff7eb6;height:14px;vertical-align:middle}
 <div class="ctl"><label>BPM</label><input type="range" id="bpm" min="110" max="155" step="1" value="128"><span class="val" id="bpmv">128</span></div>
 <div class="ctl"><label>音量</label><input type="range" id="vol" min="0" max="100" step="1" value="80"><span class="val" id="volv">80</span></div>
 </div>
-<p class="small" style="margin:8px 0 0">構成は固定です：1小節レイザー → 1小節インパクト → ドロップ8小節（合計10小節、<span id="lenmsg"></span>くらい）。リズムは選ぶだけ、自由に置けるのはリードだけなので、初心者でもすぐそれっぽくなります♪ 音にはOTT風の圧縮と、コテコテに強いリバーブが最初からかかっています。iPhoneの方はマナーモード（消音）を解除してくださいね♪</p>
+<p class="small" style="margin:8px 0 0">構成は固定です：1小節レイザー → 1小節インパクト → ドロップ8小節（合計10小節、<span id="lenmsg"></span>くらい）。リズムは選ぶだけ、自由に置けるのはリードだけなので、初心者でもすぐそれっぽくなります♪ 音にはOTT風の圧縮とリバーブが最初からかかっています（低域のリバーブは切って、ノイズが出すぎないようにしています）。iPhoneの方はマナーモード（消音）を解除してくださいね♪</p>
 </div>
 
 <div class="card">
 <h2><span class="num">1</span>イントロ（レイザー＋インパクト）</h2>
 <div class="btnrow" id="introbtns">
-<button data-intro="A" class="sel">ピューン＋スネア連打 → ずぅーん</button>
+<button data-intro="A" class="sel">ピューン＋スネア連打 → ピッチ急落ずぅーん</button>
 <button data-intro="B">サイレン上昇 → リバーブスネア</button>
 <button data-intro="C">うねうね → ぴゅーん落下</button>
 </div>
@@ -220,7 +220,7 @@ function noiseBuffer(ctx){
   ctx._noise=b; return b;
 }
 function connectReverb(ctx,source,dest){
-  const dur=3.4, len=Math.floor(ctx.sampleRate*dur);
+  const dur=2.1, len=Math.floor(ctx.sampleRate*dur);
   const ir=ctx.createBuffer(2,len,ctx.sampleRate);
   let seed=987654321;
   const rand=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296*2-1; };
@@ -230,18 +230,20 @@ function connectReverb(ctx,source,dest){
   }
   const pre=ctx.createDelay(0.05); pre.delayTime.value=0.02;
   const conv=ctx.createConvolver(); conv.buffer=ir; conv.normalize=true;
-  const hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=200;
-  const lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=8500;
-  const wet=ctx.createGain(); wet.gain.value=0.52; // コテコテに強く
-  source.connect(pre); pre.connect(conv); conv.connect(hp); hp.connect(lp); lp.connect(wet); wet.connect(dest);
+  // 低域のリバーブは2段ハイパスでしっかり切り、高域も少し落としてノイズ感を抑える
+  const hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=480; hp.Q.value=0.7;
+  const hp2=ctx.createBiquadFilter(); hp2.type="highpass"; hp2.frequency.value=480; hp2.Q.value=0.7;
+  const lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=6200;
+  const wet=ctx.createGain(); wet.gain.value=0.24;
+  source.connect(pre); pre.connect(conv); conv.connect(hp); hp.connect(hp2); hp2.connect(lp); lp.connect(wet); wet.connect(dest);
 }
 /* OTT風：3バンドに分けて強く圧縮し、持ち上げて混ぜる（かけっぱなし） */
 function makeOTT(ctx){
   const input=ctx.createGain(), out=ctx.createGain();
   const bands=[
-    {type:"lowpass", freq:180, makeup:1.7},
-    {type:"bandpass",freq:700, makeup:1.9}, // 中域はハイパス＋ローパスの直列で作る
-    {type:"highpass",freq:2500,makeup:2.1}
+    {type:"lowpass", freq:180, makeup:1.18},
+    {type:"bandpass",freq:700, makeup:1.28}, // 中域はハイパス＋ローパスの直列で作る
+    {type:"highpass",freq:2500,makeup:1.32}
   ];
   bands.forEach((b,i)=>{
     let node=input;
@@ -254,14 +256,14 @@ function makeOTT(ctx){
       input.connect(f); node=f;
     }
     const comp=ctx.createDynamicsCompressor();
-    comp.threshold.value=-30; comp.ratio.value=14; comp.attack.value=0.003;
-    comp.release.value=0.16; comp.knee.value=0;
+    comp.threshold.value=-19; comp.ratio.value=5; comp.attack.value=0.006;
+    comp.release.value=0.18; comp.knee.value=14;
     const mk=ctx.createGain(); mk.gain.value=b.makeup;
     node.connect(comp); comp.connect(mk); mk.connect(out);
   });
-  const dry=ctx.createGain(); dry.gain.value=0.22;
+  const dry=ctx.createGain(); dry.gain.value=0.5;
   input.connect(dry); dry.connect(out);
-  out.gain.value=0.62;
+  out.gain.value=0.72;
   return {input,output:out};
 }
 function ensureCtx(){
@@ -312,12 +314,12 @@ function reverbSnare(dest,t,vel=1){
   // 長いノイズの尾＋フィードバックディレイで、全体のリバーブにさらに空間感を足す
   const send=actx.createGain(); send.gain.value=1; send.connect(dest);
   const delay=actx.createDelay(0.5); delay.delayTime.value=0.17;
-  const fb=actx.createGain(); fb.gain.value=0.38;
-  const lp=actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=4500;
-  const wet=actx.createGain(); wet.gain.value=0.55;
+  const fb=actx.createGain(); fb.gain.value=0.26;
+  const lp=actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=3800;
+  const wet=actx.createGain(); wet.gain.value=0.32;
   send.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay);
   delay.connect(wet); wet.connect(dest);
-  snare(send,t,vel,1.25);
+  snare(send,t,vel,0.85);
   // フィードバックのノードが溜まらないよう、余韻のあとで切断する
   setTimeout(()=>{ try{ send.disconnect(); wet.disconnect(); }catch(e){} },
     Math.max(0,(t-actx.currentTime+3.5)*1000));
@@ -326,12 +328,13 @@ function reverbSnare(dest,t,vel=1){
    キック直後は少し抑えてからフェードインする、サイドチェイン風の鳴り方。 */
 const BASS_MIDI=29; // F1（約43.7Hz）
 function sidechainEnv(dest,t,peak,dur){
+  // キックと同化するコンパクトなテール：少しだけフェードインして、すぐ減衰する
   const g=actx.createGain();
-  const fade=Math.min(0.16,Math.max(0.07,dur*0.3));
+  const fade=Math.min(0.055,Math.max(0.025,dur*0.22));
   g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(peak*0.16,t+0.02);
+  g.gain.exponentialRampToValueAtTime(peak*0.22,t+0.012);
   g.gain.exponentialRampToValueAtTime(peak,t+fade);
-  g.gain.exponentialRampToValueAtTime(peak*0.8,t+dur*0.65);
+  g.gain.exponentialRampToValueAtTime(peak*0.32,t+dur*0.55);
   g.gain.exponentialRampToValueAtTime(0.001,t+dur);
   g.connect(dest); return g;
 }
@@ -345,33 +348,34 @@ function bassHit(dest,t,dur){
     o.start(t); o.stop(t+dur+0.05);
     return o;
   };
-  // オクターブ下のサブベースを共通で重ねる
-  addOsc("sine",BASS_MIDI-12,0.55);
   if(rhythm==="four"){
-    // 素直なサイン波系の王道ベース（小さな倍音だけ足して聞き取りやすく）
-    addOsc("sine",BASS_MIDI,0.95);
-    addOsc("sine",BASS_MIDI+12,0.13);
+    // 普通の素直なベース：サイン波＋うっすら三角波の倍音だけ。サブの重ねや歪みはなし
+    addOsc("sine",BASS_MIDI,0.92);
+    addOsc("triangle",BASS_MIDI+12,0.1);
   }else if(rhythm==="bounce"){
-    // ハードコアっぽい、強く歪んだベース
+    // ハードコアっぽい歪みベース。基音はオクターブ下（F0）まで下げ、
+    // 聞こえ方は歪みの倍音で作る（高域はローパスで抑えてノイズっぽくしない）
+    addOsc("sine",BASS_MIDI-12,0.6);
     const shaper=actx.createWaveShaper();
     const curve=new Float32Array(512);
-    for(let i=0;i<512;i++){ const x=i/256-1; curve[i]=Math.tanh(6.5*x); }
+    for(let i=0;i<512;i++){ const x=i/256-1; curve[i]=Math.tanh(4.5*x); }
     shaper.curve=curve; shaper.oversample="2x";
-    const f=actx.createBiquadFilter(); f.type="lowpass"; f.Q.value=3;
-    f.frequency.setValueAtTime(2400,t);
-    f.frequency.exponentialRampToValueAtTime(320,t+dur);
-    const g=actx.createGain(); g.gain.value=0.78;
+    const f=actx.createBiquadFilter(); f.type="lowpass"; f.Q.value=2;
+    f.frequency.setValueAtTime(1100,t);
+    f.frequency.exponentialRampToValueAtTime(220,t+dur);
+    const g=actx.createGain(); g.gain.value=0.72;
     shaper.connect(f); f.connect(g); g.connect(master);
-    [0,7].forEach(det=>{
+    [0,6].forEach(det=>{
       const o=actx.createOscillator(); o.type="sawtooth";
-      o.frequency.value=midiHz(BASS_MIDI); o.detune.value=det;
+      o.frequency.value=midiHz(BASS_MIDI-12); o.detune.value=det;
       o.connect(shaper); o.start(t); o.stop(t+dur+0.05);
     });
     const sq=actx.createOscillator(); sq.type="square";
-    sq.frequency.value=midiHz(BASS_MIDI);
-    const sqg=actx.createGain(); sqg.gain.value=0.35;
+    sq.frequency.value=midiHz(BASS_MIDI-12);
+    const sqg=actx.createGain(); sqg.gain.value=0.3;
     sq.connect(sqg); sqg.connect(shaper); sq.start(t); sq.stop(t+dur+0.05);
   }else{
+    addOsc("sine",BASS_MIDI-12,0.45);
     // ダブステップ：低いノコギリをゆっくりうねらせる
     const o=actx.createOscillator(); o.type="sawtooth";
     o.frequency.value=midiHz(BASS_MIDI);
@@ -445,8 +449,8 @@ function riser(dest,t,barDur){
     bp.frequency.exponentialRampToValueAtTime(6500,t+barDur);
     const g=actx.createGain();
     g.gain.setValueAtTime(0.02,t);
-    g.gain.exponentialRampToValueAtTime(0.34,t+barDur);
-    g.gain.setValueAtTime(0.34,t+barDur);
+    g.gain.exponentialRampToValueAtTime(0.2,t+barDur);
+    g.gain.setValueAtTime(0.2,t+barDur);
     g.gain.exponentialRampToValueAtTime(0.001,t+barDur+0.05);
     n.connect(bp); bp.connect(g); g.connect(dest);
     n.start(t); n.stop(t+barDur+0.1);
@@ -458,14 +462,9 @@ function riser(dest,t,barDur){
     og.gain.exponentialRampToValueAtTime(0.1,t+barDur);
     og.gain.exponentialRampToValueAtTime(0.001,t+barDur+0.05);
     o.connect(og); og.connect(dest); o.start(t); o.stop(t+barDur+0.1);
-    // スネア連打：だんだん細かく・大きくなるロール
-    let rt=t+barDur*0.25, gap=barDur/8;
-    while(rt<t+barDur-0.015){
-      const prog=(rt-t)/barDur;
-      snare(dest,rt,0.28+prog*0.72,0.1);
-      rt+=gap;
-      gap=Math.max(barDur/32,gap*0.86);
-    }
+    // スネア連打：前半は8分で4発、後半は16分で8発（だんだん大きく）
+    for(let i=0;i<4;i++) snare(dest,t+i*barDur/8,0.42+i*0.13,0.1);
+    for(let i=0;i<8;i++) snare(dest,t+barDur/2+i*barDur/16,0.78+i*0.045,0.09);
   }else if(introType==="B"){
     // サイレンがうねりながら上がる
     const o=actx.createOscillator(); o.type="sine";
@@ -519,16 +518,21 @@ function riser(dest,t,barDur){
     }
   }
 }
-function lowImpact(dest,t,barDur,vel=1){
-  // 低く、ずぅーんと長く伸びるベースインパクト
+function lowImpact(dest,t,barDur,vel=1,sharp=false){
+  // 低く、ずぅーんと伸びるベースインパクト。sharp時はピッチが急激に落ちる
   const o=actx.createOscillator(); o.type="sine";
-  o.frequency.setValueAtTime(midiHz(41),t); // F2から
-  o.frequency.exponentialRampToValueAtTime(midiHz(BASS_MIDI),t+0.65); // F1へ沈む
+  if(sharp){
+    o.frequency.setValueAtTime(midiHz(53),t); // F3から
+    o.frequency.exponentialRampToValueAtTime(midiHz(BASS_MIDI),t+0.32); // F1へ急落
+  }else{
+    o.frequency.setValueAtTime(midiHz(41),t); // F2から
+    o.frequency.exponentialRampToValueAtTime(midiHz(BASS_MIDI),t+0.65); // F1へ沈む
+  }
   const g=actx.createGain();
   g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(0.95*vel,t+0.025);
-  g.gain.exponentialRampToValueAtTime(0.78*vel,t+barDur*0.55);
-  g.gain.exponentialRampToValueAtTime(0.001,t+barDur*0.98);
+  g.gain.exponentialRampToValueAtTime(0.98*vel,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.55*vel,t+barDur*0.5);
+  g.gain.exponentialRampToValueAtTime(0.001,t+barDur*0.92);
   o.connect(g); g.connect(dest); o.start(t); o.stop(t+barDur+0.05);
   const sub=actx.createOscillator(); sub.type="sine";
   sub.frequency.value=midiHz(BASS_MIDI-12);
@@ -546,8 +550,8 @@ function lowImpact(dest,t,barDur,vel=1){
 }
 function impact(dest,t,barDur){
   if(introType==="A"){
-    kick(dest,t,1.15); crash(dest,t,0.8);
-    lowImpact(dest,t,barDur,1);
+    // スネアもキックもなし。ピッチが急激に落ちるベース音だけ
+    lowImpact(dest,t,barDur,1.1,true);
   }else if(introType==="B"){
     // 歪みベースではなく、リバーブスネアを主役に（低音は下で支える）
     kick(dest,t,1.0);
@@ -578,7 +582,7 @@ function impact(dest,t,barDur){
   const g=actx.createGain();
   const st=t+barDur*0.72;
   g.gain.setValueAtTime(0.001,st);
-  g.gain.exponentialRampToValueAtTime(0.2,t+barDur);
+  g.gain.exponentialRampToValueAtTime(0.09,t+barDur);
   g.gain.exponentialRampToValueAtTime(0.001,t+barDur+0.04);
   n.connect(bp); bp.connect(g); g.connect(dest);
   n.start(st); n.stop(t+barDur+0.08);
@@ -599,8 +603,8 @@ function scheduleBar(dest,bar,t){
     visQueue.push({t:tt,kind:"step",bar,step:s});
     if(pat.kick[s]){
       kick(dest,tt,1);
-      // ベースはキックと同時だけ。次のキックまで伸ばす
-      bassHit(dest,tt,(rhythm==="dub"?sd*8:sd*4)*0.96);
+      // ベースはキックと同時だけ。テールはコンパクトに、キックと同化させる
+      bassHit(dest,tt,rhythm==="dub"?sd*4.2:sd*2.3);
       visQueue.push({t:tt,kind:"kick",bar,step:s});
       visQueue.push({t:tt,kind:"bass",bar,step:s});
     }
@@ -664,6 +668,9 @@ function clearNow(){
 const canvas=document.getElementById("stage"), g2d=canvas.getContext("2d");
 const W=720,H=1280;
 const particles=[], rings=[];
+// 背景映像用の星（生成的な背景レイヤー。書き出し動画にもそのまま入る）
+const stars=[];
+for(let i=0;i<110;i++) stars.push({a:Math.random()*Math.PI*2,d:Math.random(),s:0.5+Math.random()*1.6,h:Math.random()*360});
 let flash=0, shake=0, kickPulse=0, leadHue=320, curSection="idle", curBar=-1, riserStart=0, riserDur=1, lastStep=-1;
 function spawnParticles(n,hue,speed){
   if(reduced) n=Math.min(n,8);
@@ -676,20 +683,20 @@ function handleEvent(ev){
   curBar=ev.bar;
   if(ev.kind==="riser"){ curSection="riser"; riserStart=ev.t; riserDur=barDur(); document.getElementById("sectionmsg").textContent="♪ レイザー…"; }
   else if(ev.kind==="impact"){
-    curSection="impact"; flash=reduced?0.35:0.9; shake=reduced?0:16; kickPulse=1;
-    rings.push({r:40,a:1,hue:45}); spawnParticles(70,45,420);
+    curSection="impact"; flash=reduced?0.35:0.9; shake=reduced?0:26; kickPulse=1.4;
+    rings.push({r:60,a:1,hue:45}); rings.push({r:20,a:1,hue:320}); spawnParticles(110,45,620);
     document.getElementById("sectionmsg").textContent="ドゥぅん！";
   }
   else if(ev.kind==="dropbar"){
     if(curSection!=="drop"){ curSection="drop"; document.getElementById("sectionmsg").textContent="♪ ドロップ！"; }
   }
   else if(ev.kind==="step"){ lastStep=ev.step; }
-  else if(ev.kind==="kick"){ kickPulse=1; rings.push({r:30,a:0.85,hue:leadHue}); }
-  else if(ev.kind==="snare"){ flash=Math.max(flash,reduced?0.12:0.32); spawnParticles(14,200,300); }
-  else if(ev.kind==="bass"){ shake=Math.max(shake,reduced?0:5); }
+  else if(ev.kind==="kick"){ kickPulse=1; rings.push({r:50,a:0.95,hue:leadHue}); rings.push({r:10,a:0.8,hue:(leadHue+70)%360}); }
+  else if(ev.kind==="snare"){ flash=Math.max(flash,reduced?0.12:0.38); spawnParticles(24,200,430); }
+  else if(ev.kind==="bass"){ shake=Math.max(shake,reduced?0:9); }
   else if(ev.kind==="lead"){
     leadHue=280+((ev.note-65)*14)%140;
-    spawnParticles(10,leadHue,260);
+    spawnParticles(18,leadHue,380);
     lastStep=ev.step;
   }
 }
@@ -704,7 +711,7 @@ function draw(nowMs){
     const stepInBar=curSection==="drop"&&lastStep>=0?lastStep:-1;
     cellEls.forEach((row,r)=>row.forEach((c,s)=>c.classList.toggle("now",s===stepInBar)));
   }
-  flash*=Math.pow(0.0018,dt); shake*=Math.pow(0.001,dt); kickPulse*=Math.pow(0.002,dt);
+  flash*=Math.pow(0.0018,dt); shake*=Math.pow(0.001,dt); kickPulse*=Math.pow(0.008,dt);
   const tSec=nowMs/1000;
   const hueBase=curSection==="drop"?leadHue:(curSection==="impact"?45:300);
   const grad=g2d.createLinearGradient(0,0,0,H);
@@ -714,10 +721,76 @@ function draw(nowMs){
   g2d.save();
   if(shake>0.3) g2d.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);
   g2d.fillStyle=grad; g2d.fillRect(-30,-30,W+60,H+60);
+  /* 背景映像レイヤー（生成）：うねる光の塊＋放射する星＋回るトンネル＋光の帯。
+     canvasに描くので、書き出し動画にもそのまま入る。 */
+  const bgCx=W/2, bgCy=H*0.42;
+  const speedBoost=playing?(curSection==="riser"?2.2:1+kickPulse*1.6):0.35;
+  g2d.save();
+  g2d.globalCompositeOperation="lighter";
+  // うねる光の塊（オーロラ風）
+  for(let i=0;i<4;i++){
+    const bx=bgCx+Math.sin(tSec*(0.35+i*0.13)+i*1.9)*(W*0.34);
+    const by=H*(0.22+i*0.2)+Math.cos(tSec*(0.28+i*0.11)+i*2.4)*130;
+    const br=260+Math.sin(tSec*0.7+i*2)*70+kickPulse*90;
+    const bh=(hueBase+i*65+tSec*24)%360;
+    const bg2=g2d.createRadialGradient(bx,by,0,bx,by,br);
+    bg2.addColorStop(0,"hsla("+bh+",100%,62%,0.34)");
+    bg2.addColorStop(1,"hsla("+bh+",100%,55%,0)");
+    g2d.fillStyle=bg2;
+    g2d.beginPath(); g2d.arc(bx,by,br,0,7); g2d.fill();
+  }
+  // 回るトンネル（多角形リングが迫ってくる）
+  for(let i=0;i<7;i++){
+    const p=((tSec*0.16*speedBoost+i/7)%1);
+    const rr=40+p*p*760;
+    const rot=tSec*0.25*(i%2?1:-1)+i*0.4;
+    g2d.strokeStyle="hsla("+((hueBase+i*36)%360)+",100%,72%,"+(0.34*(1-p)+kickPulse*0.14)+")";
+    g2d.lineWidth=3+p*7;
+    g2d.beginPath();
+    for(let k=0;k<=6;k++){
+      const a=rot+k/6*Math.PI*2;
+      const px=bgCx+Math.cos(a)*rr, py=bgCy+Math.sin(a)*rr*1.25;
+      k===0?g2d.moveTo(px,py):g2d.lineTo(px,py);
+    }
+    g2d.stroke();
+  }
+  // 放射する星の流れ
+  for(const st of stars){
+    st.d+=dt*0.14*speedBoost*st.s;
+    if(st.d>1){ st.d-=1; st.a=Math.random()*Math.PI*2; }
+    const rr=30+st.d*st.d*900;
+    const px=bgCx+Math.cos(st.a)*rr, py=bgCy+Math.sin(st.a)*rr*1.3;
+    if(px<-20||px>W+20||py<-20||py>H+20) continue;
+    const tail=6+st.d*46*speedBoost;
+    g2d.strokeStyle="hsla("+((st.h+hueBase)%360)+",100%,82%,"+(0.15+st.d*0.65)+")";
+    g2d.lineWidth=1+st.d*3.2;
+    g2d.beginPath();
+    g2d.moveTo(px-Math.cos(st.a)*tail,py-Math.sin(st.a)*tail*1.3);
+    g2d.lineTo(px,py); g2d.stroke();
+  }
+  // 掃く光の帯
+  for(let i=0;i<3;i++){
+    const off=((tSec*(140+i*70)*speedBoost+i*430)%(H+700))-350;
+    g2d.save();
+    g2d.translate(bgCx,bgCy); g2d.rotate(-0.6+i*0.45);
+    const lg=g2d.createLinearGradient(0,off-90,0,off+90);
+    lg.addColorStop(0,"hsla("+((hueBase+i*80)%360)+",100%,70%,0)");
+    lg.addColorStop(0.5,"hsla("+((hueBase+i*80)%360)+",100%,74%,"+(0.13+kickPulse*0.1)+")");
+    lg.addColorStop(1,"hsla("+((hueBase+i*80)%360)+",100%,70%,0)");
+    g2d.fillStyle=lg; g2d.fillRect(-W,off-90,W*2,180);
+    g2d.restore();
+  }
+  g2d.restore();
+  // 文字が読めるよう、うっすら暗いベールを重ねる
+  const veil=g2d.createLinearGradient(0,0,0,H);
+  veil.addColorStop(0,"rgba(5,5,18,0.34)");
+  veil.addColorStop(0.45,"rgba(5,5,18,0.05)");
+  veil.addColorStop(1,"rgba(5,5,18,0.42)");
+  g2d.fillStyle=veil; g2d.fillRect(-30,-30,W+60,H+60);
   // ドットグリッド
-  g2d.fillStyle="rgba(255,255,255,0.14)";
+  g2d.fillStyle="rgba(255,255,255,0.16)";
   for(let x=45;x<W;x+=60) for(let y=60;y<H;y+=60){
-    g2d.beginPath(); g2d.arc(x,y,2.4+kickPulse*2.2,0,7); g2d.fill();
+    g2d.beginPath(); g2d.arc(x,y,2.6+kickPulse*4.6,0,7); g2d.fill();
   }
   // レイザー中：斜めライン＋進行バー
   if(curSection==="riser"&&playing){
@@ -730,20 +803,28 @@ function draw(nowMs){
     g2d.fillStyle="rgba(255,255,255,0.25)"; g2d.fillRect(70,H*0.72,W-140,16);
     g2d.fillStyle="#ff7eb6"; g2d.fillRect(70,H*0.72,(W-140)*p,16);
   }
-  // 中央サークル
-  const cx=W/2, cy=H*0.42, R=150+kickPulse*46+Math.sin(tSec*2)*6;
+  // 中央サークル（大きく派手に脈動＋回る弧）
+  const cx=W/2, cy=H*0.42, R=185+kickPulse*125+Math.sin(tSec*2.4)*16;
   const cg=g2d.createRadialGradient(cx,cy,10,cx,cy,R);
-  cg.addColorStop(0,"hsla("+hueBase+",100%,82%,0.95)");
-  cg.addColorStop(0.55,"hsla("+hueBase+",95%,62%,0.75)");
+  cg.addColorStop(0,"hsla("+hueBase+",100%,86%,0.98)");
+  cg.addColorStop(0.5,"hsla("+hueBase+",98%,64%,0.85)");
   cg.addColorStop(1,"hsla("+hueBase+",95%,55%,0)");
   g2d.fillStyle=cg; g2d.beginPath(); g2d.arc(cx,cy,R,0,7); g2d.fill();
-  g2d.strokeStyle="rgba(255,255,255,0.85)"; g2d.lineWidth=4;
+  g2d.strokeStyle="rgba(255,255,255,0.95)"; g2d.lineWidth=7+kickPulse*5;
   g2d.beginPath(); g2d.arc(cx,cy,R*0.62,0,7); g2d.stroke();
+  // サークルの周りを回る弧（2本、逆回転）
+  for(let i=0;i<2;i++){
+    const ar=R*(0.82+i*0.16), a0=tSec*(i?-1.7:2.3)+i*2.1;
+    g2d.strokeStyle="hsla("+((hueBase+90+i*120)%360)+",100%,78%,0.9)";
+    g2d.lineWidth=10-i*3; g2d.lineCap="round";
+    g2d.beginPath(); g2d.arc(cx,cy,ar,a0,a0+1.9); g2d.stroke();
+    g2d.beginPath(); g2d.arc(cx,cy,ar,a0+Math.PI,a0+Math.PI+1.2); g2d.stroke();
+  }
   // リング
   for(let i=rings.length-1;i>=0;i--){
-    const r=rings[i]; r.r+=dt*620; r.a-=dt*1.7;
+    const r=rings[i]; r.r+=dt*980; r.a-=dt*1.45;
     if(r.a<=0){ rings.splice(i,1); continue; }
-    g2d.strokeStyle="hsla("+r.hue+",100%,78%,"+r.a+")"; g2d.lineWidth=7;
+    g2d.strokeStyle="hsla("+r.hue+",100%,78%,"+r.a+")"; g2d.lineWidth=13;
     g2d.beginPath(); g2d.arc(cx,cy,r.r,0,7); g2d.stroke();
   }
   // パーティクル
@@ -757,7 +838,7 @@ function draw(nowMs){
   // 下部イコライザ風バー
   const bars=24;
   for(let i=0;i<bars;i++){
-    const hgt=(Math.sin(tSec*3.1+i*1.7)*0.5+0.5)*(50+kickPulse*190)+(curSection==="drop"?26:8);
+    const hgt=(Math.sin(tSec*3.1+i*1.7)*0.5+0.5)*(60+kickPulse*300)+(curSection==="drop"?34:10);
     g2d.fillStyle="hsla("+((hueBase+i*7)%360)+",95%,70%,0.8)";
     g2d.fillRect(36+i*((W-72)/bars),H*0.88-hgt,(W-72)/bars-6,hgt);
   }
@@ -813,7 +894,7 @@ exportBtn.onclick=()=>{
   catch(e){ expmsg.textContent="録画を開始できませんでした…"; return; }
   const chunks=[];
   rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
-  const totalSec=barDur()*TOTAL_BARS+2.4; // 強いリバーブの余韻ぶん長め
+  const totalSec=barDur()*TOTAL_BARS+1.7; // リバーブの余韻ぶん長め
   recording=true;
   exportBtn.disabled=true;
   document.getElementById("play").disabled=true;
