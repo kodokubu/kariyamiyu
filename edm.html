@@ -223,23 +223,61 @@ function noiseBuffer(ctx){
   for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   ctx._noise=b; return b;
 }
-function connectReverb(ctx,source,dest){
-  const dur=2.1, len=Math.floor(ctx.sampleRate*dur);
-  const ir=ctx.createBuffer(2,len,ctx.sampleRate);
-  let seed=987654321;
-  const rand=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296*2-1; };
-  for(let ch=0;ch<2;ch++){
-    const d=ir.getChannelData(ch);
-    for(let i=0;i<len;i++){ const x=i/len; d[i]=rand()*Math.pow(1-x,1.25); }
+function makeReverb(ctx,opt={}){
+  const dur=opt.dur||2.1, len=Math.floor(ctx.sampleRate*dur);
+  // インパルス応答は長さごとに一度だけ生成して使い回す（再生開始時のもたつき防止）
+  ctx._irCache=ctx._irCache||{};
+  let ir=ctx._irCache[dur];
+  if(!ir){
+    ir=ctx.createBuffer(2,len,ctx.sampleRate);
+    let seed=987654321;
+    const rand=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296*2-1; };
+    for(let ch=0;ch<2;ch++){
+      const d=ir.getChannelData(ch);
+      for(let i=0;i<len;i++){ const x=i/len; d[i]=rand()*Math.pow(1-x,1.25); }
+    }
+    ctx._irCache[dur]=ir;
   }
-  const pre=ctx.createDelay(0.05); pre.delayTime.value=0.02;
+  const input=ctx.createGain();
+  const pre=ctx.createDelay(0.05); pre.delayTime.value=opt.pre??0.02;
   const conv=ctx.createConvolver(); conv.buffer=ir; conv.normalize=true;
   // 低域のリバーブは2段ハイパスでしっかり切り、高域も少し落としてノイズ感を抑える
-  const hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=480; hp.Q.value=0.7;
-  const hp2=ctx.createBiquadFilter(); hp2.type="highpass"; hp2.frequency.value=480; hp2.Q.value=0.7;
-  const lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=6200;
-  const wet=ctx.createGain(); wet.gain.value=0.24;
-  source.connect(pre); pre.connect(conv); conv.connect(hp); hp.connect(hp2); hp2.connect(lp); lp.connect(wet); wet.connect(dest);
+  const hpFreq=opt.hp||480;
+  const hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=hpFreq; hp.Q.value=0.7;
+  const hp2=ctx.createBiquadFilter(); hp2.type="highpass"; hp2.frequency.value=hpFreq; hp2.Q.value=0.7;
+  const lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=opt.lp||6200;
+  const wet=ctx.createGain(); wet.gain.value=opt.wet??0.24;
+  input.connect(pre); pre.connect(conv); conv.connect(hp); hp.connect(hp2); hp2.connect(lp); lp.connect(wet);
+  return {input,output:wet};
+}
+function connectReverb(ctx,source,dest,opt){
+  const rev=makeReverb(ctx,opt);
+  source.connect(rev.input); rev.output.connect(dest);
+}
+/* リード／レイザー専用の強いリバーブ送り。
+   送り先（セッション）ごとに1つ作って使い回すので、停止時はセッションごと切れて
+   余韻だけが鳴り続けたりはしない。戻りも同じ送り先へ返す。 */
+const leadDestCache=new WeakMap(), riserDestCache=new WeakMap();
+function leadDest(dest){
+  let input=leadDestCache.get(dest);
+  if(input) return input;
+  input=actx.createGain(); input.connect(dest);
+  const rev=makeReverb(actx,{dur:3.2,wet:0.62,hp:350,lp:7600,pre:0.025});
+  input.connect(rev.input); rev.output.connect(dest);
+  leadDestCache.set(dest,input);
+  return input;
+}
+function riserDest(dest){
+  let input=riserDestCache.get(dest);
+  if(input) return input;
+  input=actx.createGain(); input.connect(dest);
+  // 低域は送る前に2段ハイパスで切る（キック連打やタムの低音はリバーブに入れない）
+  const hp=actx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=700; hp.Q.value=0.7;
+  const hp2=actx.createBiquadFilter(); hp2.type="highpass"; hp2.frequency.value=700; hp2.Q.value=0.7;
+  const rev=makeReverb(actx,{dur:3.4,wet:0.68,hp:700,lp:7200,pre:0.015});
+  input.connect(hp); hp.connect(hp2); hp2.connect(rev.input); rev.output.connect(dest);
+  riserDestCache.set(dest,input);
+  return input;
 }
 /* OTT風：3バンドに分けて強く圧縮し、持ち上げて混ぜる（かけっぱなし） */
 function makeOTT(ctx){
@@ -328,9 +366,10 @@ function reverbSnare(dest,t,vel=1){
   setTimeout(()=>{ try{ send.disconnect(); wet.disconnect(); }catch(e){} },
     Math.max(0,(t-actx.currentTime+3.5)*1000));
 }
-/* ベースは全リズム共通：キックのタイミングのみ、F1固定。
-   キック直後は少し抑えてからフェードインする、サイドチェイン風の鳴り方。 */
-const BASS_MIDI=29; // F1（約43.7Hz）
+/* ベースはキックのタイミングのみ・音程固定。
+   キック直後は少し抑えてからフェードインする、サイドチェイン風の鳴り方。
+   音域はリズムごと：4つ打ちは聞き取りやすいF2、バウンスは半オクターブ下げて低く。 */
+const BASS_MIDI=29; // F1（約43.7Hz）基準
 function sidechainEnv(dest,t,peak,dur){
   // キックと同化するコンパクトなテール：少しだけフェードインして、すぐ減衰する
   const g=actx.createGain();
@@ -353,13 +392,15 @@ function bassHit(dest,t,dur){
     return o;
   };
   if(rhythm==="four"){
-    // 普通の素直なベース：サイン波＋うっすら三角波の倍音だけ。サブの重ねや歪みはなし
-    addOsc("sine",BASS_MIDI,0.92);
-    addOsc("triangle",BASS_MIDI+12,0.1);
+    // 聞き取りやすくオクターブ上げてF2に。素直なサイン波に三角波の倍音を
+    // 少し足して、小さいスピーカーでも音程が分かるようにする
+    addOsc("sine",BASS_MIDI+12,0.8);
+    addOsc("triangle",BASS_MIDI+12,0.3);
+    addOsc("triangle",BASS_MIDI+24,0.13);
   }else if(rhythm==="bounce"){
-    // ハードコアっぽい歪みベース。基音はオクターブ下（F0）まで下げ、
+    // ハードコアっぽい歪みベース。基音はF0からさらに半オクターブ（6半音）下げ、
     // 聞こえ方は歪みの倍音で作る（高域はローパスで抑えてノイズっぽくしない）
-    addOsc("sine",BASS_MIDI-12,0.6);
+    addOsc("sine",BASS_MIDI-18,0.5);
     const shaper=actx.createWaveShaper();
     const curve=new Float32Array(512);
     for(let i=0;i<512;i++){ const x=i/256-1; curve[i]=Math.tanh(4.5*x); }
@@ -371,11 +412,11 @@ function bassHit(dest,t,dur){
     shaper.connect(f); f.connect(g); g.connect(master);
     [0,6].forEach(det=>{
       const o=actx.createOscillator(); o.type="sawtooth";
-      o.frequency.value=midiHz(BASS_MIDI-12); o.detune.value=det;
+      o.frequency.value=midiHz(BASS_MIDI-18); o.detune.value=det;
       o.connect(shaper); o.start(t); o.stop(t+dur+0.05);
     });
     const sq=actx.createOscillator(); sq.type="square";
-    sq.frequency.value=midiHz(BASS_MIDI-12);
+    sq.frequency.value=midiHz(BASS_MIDI-18);
     const sqg=actx.createGain(); sqg.gain.value=0.3;
     sq.connect(sqg); sqg.connect(shaper); sq.start(t); sq.stop(t+dur+0.05);
   }else{
@@ -394,6 +435,7 @@ function bassHit(dest,t,dur){
   }
 }
 function playLead(dest,t,midi){
+  dest=leadDest(dest); // リードだけ強いリバーブを足す
   const hz=midiHz(midi);
   if(leadType==="pyon"){
     // バウンス系：音程がぴょんと跳ねる矩形波
@@ -437,6 +479,7 @@ function previewLead(midi){
   ensureCtx();
   const g=actx.createGain(); g.gain.value=0.9; g.connect(bus);
   playLead(g,actx.currentTime+0.01,midi);
+  setTimeout(()=>{ try{g.disconnect();}catch(e){} },4500);
 }
 function crash(dest,t,vel=1){
   const n=actx.createBufferSource(); n.buffer=noiseBuffer(actx);
@@ -445,6 +488,7 @@ function crash(dest,t,vel=1){
   n.connect(hp); hp.connect(g); n.start(t); n.stop(t+1.2);
 }
 function riser(dest,t,barDur){
+  dest=riserDest(dest); // レイザーにも強いリバーブ（低域は送り側でカット済み）
   if(introType==="A"){
     // ノイズ＋ノコギリのピューン上昇＋スネアロール
     const n=actx.createBufferSource(); n.buffer=noiseBuffer(actx); n.loop=true;
@@ -923,7 +967,7 @@ exportBtn.onclick=()=>{
   catch(e){ expmsg.textContent="録画を開始できませんでした…"; return; }
   const chunks=[];
   rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
-  const totalSec=barDur()*TOTAL_BARS+1.7; // リバーブの余韻ぶん長め
+  const totalSec=barDur()*TOTAL_BARS+2.6; // リバーブの余韻ぶん長め
   recording=true;
   exportBtn.disabled=true;
   document.getElementById("play").disabled=true;
