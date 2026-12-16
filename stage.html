@@ -60,7 +60,7 @@ button.on .key{background:#ff7eb6;color:#2a0d1a;border-color:#ffb3d1}
 <button type="button" id="colorBtn"><span class="key">C</span>色替え：<span id="colorName">紫</span></button>
 <button type="button" id="fullBtn"><span class="key">F</span>全画面</button>
 </div>
-<p class="note">数字キー 1〜8 で各レイヤー、C で色替え、A でオートショー、B で暗転、F で全画面です。スマホではボタンをタップしてください。ストロボが苦手な方はオフのままでどうぞ。端末の「視差効果を減らす」がオンの場合は、ストロボは弱めの光、銀テープは少なめになります。銀テープはオンにした瞬間に左右から噴き上がるクラッカー単発仕様です。</p>
+<p class="note">数字キー 1〜0 で各レイヤー（9＝レーザー固定、0＝みゆを照らすスポット固定）、C で色替え、A でオートショー、B で暗転、F で全画面です。スマホではボタンをタップしてください。ストロボが苦手な方はオフのままでどうぞ。端末の「視差効果を減らす」がオンの場合は、ストロボは弱めの光、銀テープは少なめになります。銀テープはオンにした瞬間に左右から噴き上がるクラッカー単発仕様です。</p>
 </section>
 </main>
 <script>
@@ -79,6 +79,8 @@ const LAYERS=[
  {id:"smoke",key:"6",label:"スモーク",on:true},
  {id:"audience",key:"7",label:"ペンライト観客",on:true},
  {id:"confetti",key:"8",label:"銀テープ（クラッカー）",on:false},
+ {id:"laserFixed",key:"9",label:"レーザー固定",on:false},
+ {id:"spotFixed",key:"0",label:"スポット固定（みゆ）",on:false},
 ];
 const state={};LAYERS.forEach(l=>state[l.id]=l.on);
 const PALETTES=[
@@ -109,10 +111,10 @@ function toggle(id){
 function setLayer(id,v){if(state[id]!==v)toggle(id);}
 function applyPreset(name){
  const p={
-  purple:{screen:1,laser:1,spot:1,wash:1,strobe:0,smoke:1,audience:1,confetti:0,pal:0},
-  white:{screen:0,laser:0,spot:1,wash:0,strobe:0,smoke:1,audience:1,confetti:0,pal:4},
-  full:{screen:1,laser:1,spot:1,wash:1,strobe:1,smoke:1,audience:1,confetti:1,pal:1},
-  blackout:{screen:0,laser:0,spot:0,wash:0,strobe:0,smoke:0,audience:1,confetti:0}
+  purple:{screen:1,laser:1,spot:1,wash:1,strobe:0,smoke:1,audience:1,confetti:0,laserFixed:0,spotFixed:0,pal:0},
+  white:{screen:0,laser:0,spot:1,wash:0,strobe:0,smoke:1,audience:1,confetti:0,laserFixed:0,spotFixed:1,pal:4},
+  full:{screen:1,laser:1,spot:1,wash:1,strobe:1,smoke:1,audience:1,confetti:1,laserFixed:1,spotFixed:1,pal:1},
+  blackout:{screen:0,laser:0,spot:0,wash:0,strobe:0,smoke:0,audience:1,confetti:0,laserFixed:0,spotFixed:0}
  }[name];if(!p)return;
  LAYERS.forEach(l=>setLayer(l.id,!!p[l.id]));
  if(p.pal!==undefined){pal=p.pal;document.getElementById("colorName").textContent=PALETTES[pal].name;}
@@ -231,7 +233,7 @@ function drawTruss(t,P){
  ctx.drawImage(trussCv,0,0);
  // 吊りライトの列
  for(let i=0;i<14;i++){
-  const x=110+i*82,on=state.spot||state.wash;
+  const x=110+i*82,on=state.spot||state.spotFixed||state.wash;
   ctx.fillStyle=on?"rgba(255,250,230,.95)":"rgba(120,125,145,.6)";
   ctx.beginPath();ctx.arc(x,104,6,0,6.29);ctx.fill();
   if(on){ctx.fillStyle="rgba(255,240,200,.22)";ctx.beginPath();ctx.arc(x,104,17,0,6.29);ctx.fill();}
@@ -269,15 +271,28 @@ function drawSpot(t){
  }
  ctx.globalCompositeOperation="source-over";
 }
-function drawLaser(t,P){
+function drawSpotFixed(){
+ // 動かないスポットが中央のみゆを照らし続ける（左右対称＋真上から）
  ctx.globalCompositeOperation="lighter";
- const sweep=Math.sin(t*1.35)*(reduced?0.06:0.30);
+ const tx=W/2,ty=496;
+ [430,535,745,850].forEach(function(x){beam(x,106,tx,ty,42,"hsla(48,100%,92%,A)");});
+ beam(tx,106,tx,548,56,"hsla(48,100%,94%,A)");
+ const g=ctx.createRadialGradient(tx,486,8,tx,486,124);
+ g.addColorStop(0,"rgba(255,250,226,.34)");g.addColorStop(1,"rgba(255,250,226,0)");
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(tx,486,124,0,6.29);ctx.fill();
+ ctx.fillStyle="rgba(255,252,238,.42)";
+ ctx.beginPath();ctx.ellipse(tx,552,114,17,0,0,6.29);ctx.fill();
+ ctx.globalCompositeOperation="source-over";
+}
+function drawLaser(t,P,fixed){
+ ctx.globalCompositeOperation="lighter";
+ const sweep=fixed?0:Math.sin(t*1.35)*(reduced?0.06:0.30);
  // 左側の発射口を定義し、右側は角度を鏡写しにして左右対称に大量に出す
  const pairs=[{x:92,y:478,base:-0.62},{x:150,y:186,base:0.42},{x:330,y:108,base:0.98}];
  const lines=[[],[]]; // hueごとにまとめて一括ストローク（本数はそのまま42本）
  pairs.forEach(function(o,oi){
   for(let i=-3;i<=3;i++){
-   const ang=o.base+sweep*(oi%2?-1:1)+i*0.145;
+   const ang=o.base+sweep*(oi%2?-1:1)+i*(fixed?0.165:0.145);
    const gi=(i+3)%2;
    [[o.x,ang],[W-o.x,Math.PI-ang]].forEach(function(sd){
     lines[gi].push([sd[0],o.y,sd[0]+Math.cos(sd[1])*1250,o.y+Math.sin(sd[1])*1250]);
@@ -332,10 +347,10 @@ function drawMiyu(t,P,beat){
  // 影と光だまり
  ctx.fillStyle="rgba(0,0,0,.5)";
  ctx.beginPath();ctx.ellipse(W/2,552,42,8,0,0,6.29);ctx.fill();
- if(state.spot||state.wash){
+ if(state.spot||state.spotFixed||state.wash){
   ctx.globalCompositeOperation="lighter";
   const g=ctx.createRadialGradient(W/2,492,10,W/2,492,112);
-  g.addColorStop(0,hsla(P.hue,100,78,0.30));g.addColorStop(1,hsla(P.hue,100,78,0));
+  g.addColorStop(0,hsla(P.hue,100,78,state.spotFixed?0.42:0.30));g.addColorStop(1,hsla(P.hue,100,78,0));
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(W/2,492,112,0,6.29);ctx.fill();
   ctx.globalCompositeOperation="source-over";
  }
@@ -428,13 +443,13 @@ function autoShow(t){
  const step=Math.floor(t/0.46875); // 128BPMの1拍
  if(step===lastAutoStep)return;lastAutoStep=step;
  const bar=step%16;
- if(bar===0){setLayer("screen",true);setLayer("laser",true);setLayer("spot",true);setLayer("wash",true);setLayer("smoke",true);setLayer("audience",true);}
+ if(bar===0){setLayer("screen",true);setLayer("laser",true);setLayer("laserFixed",false);setLayer("spot",true);setLayer("spotFixed",false);setLayer("wash",true);setLayer("smoke",true);setLayer("audience",true);}
  if(bar===4)cycleColor();
- if(bar===6)setLayer("laser",false);
- if(bar===7)setLayer("laser",true);
- if(bar===8){setLayer("spot",false);setLayer("strobe",true);}
+ if(bar===6){setLayer("laser",false);setLayer("laserFixed",true);}
+ if(bar===7){setLayer("laserFixed",false);setLayer("laser",true);}
+ if(bar===8){setLayer("spot",false);setLayer("spotFixed",true);setLayer("strobe",true);}
  if(bar===10){setLayer("strobe",false);setLayer("confetti",true);}
- if(bar===12){setLayer("spot",true);cycleColor();}
+ if(bar===12){setLayer("spotFixed",false);setLayer("spot",true);cycleColor();}
  if(bar===14)setLayer("confetti",false);
 }
 function frame(ms){
@@ -460,7 +475,9 @@ function frame(ms){
  if(state.wash)drawWash(t,P);
  drawMiyu(t,P,beat);
  if(state.spot)drawSpot(t);
- if(state.laser)drawLaser(t,P);
+ if(state.spotFixed)drawSpotFixed();
+ if(state.laser)drawLaser(t,P,false);
+ if(state.laserFixed)drawLaser(t,P,true);
  drawTruss(t,P);
  if(state.smoke)drawSmoke(t);
  if(state.audience)drawAudience(t);
