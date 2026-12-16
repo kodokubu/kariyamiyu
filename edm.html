@@ -436,6 +436,8 @@ function bassHit(dest,t,dur){
 }
 function playLead(dest,t,midi){
   dest=leadDest(dest); // リードだけ強いリバーブを足す
+  // 音階の並びはそのまま、音域だけずらす：通常は半オクターブ下、きらきらだけ半オクターブ上
+  midi+=leadType==="kira"?6:-6;
   const hz=midiHz(midi);
   if(leadType==="pyon"){
     // バウンス系：音程がぴょんと跳ねる矩形波
