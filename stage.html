@@ -42,7 +42,7 @@ button.on .key{background:#ff7eb6;color:#2a0d1a;border-color:#ffb3d1}
 <button type="button" id="colorBtn"><span class="key">C</span>色替え：<span id="colorName">紫</span></button>
 <button type="button" id="fullBtn"><span class="key">F</span>全画面</button>
 </div>
-<p class="note">数字キー 1〜8 で各レイヤー、C で色替え、A でオートショー、B で暗転、F で全画面です。スマホではボタンをタップしてください。ストロボが苦手な方はオフのままでどうぞ。</p>
+<p class="note">数字キー 1〜8 で各レイヤー、C で色替え、A でオートショー、B で暗転、F で全画面です。スマホではボタンをタップしてください。ストロボが苦手な方はオフのままでどうぞ。端末の「視差効果を減らす」がオンの場合は、ストロボは弱めの光、銀テープは少なめ・ゆっくりになります。</p>
 </section>
 </main>
 <script>
@@ -81,6 +81,7 @@ LAYERS.forEach(l=>{
 });
 function toggle(id){
  state[id]=!state[id];
+ if(id==="confetti"&&state[id])spawnConfetti(reduced?36:90,true);
  btns[id].classList.toggle("on",state[id]);
  btns[id].setAttribute("aria-pressed",state[id]);
  if(state[id])blackout=false;
@@ -127,9 +128,9 @@ for(let i=0;i<90;i++){
 }
 crowd.sort((a,b)=>a.y-b.y);
 const confetti=[];
-function spawnConfetti(){
- for(let i=0;i<3;i++)confetti.push({x:Math.random()*W,y:-20-Math.random()*80,
-  vx:(Math.random()-0.5)*1.6,vy:2+Math.random()*2.4,rot:Math.random()*6.28,vr:(Math.random()-0.5)*0.25,
+function spawnConfetti(n,spread){
+ for(let i=0;i<(n===undefined?3:n);i++)confetti.push({x:Math.random()*W,y:spread?Math.random()*H*0.72:-20-Math.random()*80,
+  vx:(Math.random()-0.5)*1.6,vy:(2+Math.random()*2.4)*(reduced?0.55:1),rot:Math.random()*6.28,vr:(Math.random()-0.5)*0.25*(reduced?0.5:1),
   hue:[330,45,200,280,150][Math.floor(Math.random()*5)],silver:Math.random()<0.4});
 }
 function hsla(h,s,l,a){return "hsla("+h+","+s+"%,"+l+"%,"+a+")";}
@@ -315,7 +316,7 @@ function drawAudience(t){
  });
 }
 function drawConfetti(){
- if(state.confetti&&!reduced)spawnConfetti();
+ if(state.confetti)spawnConfetti(reduced?(Math.random()<0.3?1:0):3);
  for(let i=confetti.length-1;i>=0;i--){
   const c=confetti[i];c.x+=c.vx+Math.sin(c.rot*3)*0.8;c.y+=c.vy;c.rot+=c.vr;
   if(c.y>H+24){confetti.splice(i,1);continue;}
@@ -334,7 +335,7 @@ function autoShow(t){
  if(bar===4)cycleColor();
  if(bar===6)setLayer("laser",false);
  if(bar===7)setLayer("laser",true);
- if(bar===8){setLayer("spot",false);setLayer("strobe",!reduced);}
+ if(bar===8){setLayer("spot",false);setLayer("strobe",true);}
  if(bar===10){setLayer("strobe",false);setLayer("confetti",true);}
  if(bar===12){setLayer("spot",true);cycleColor();}
  if(bar===14)setLayer("confetti",false);
@@ -358,11 +359,16 @@ function frame(ms){
  if(state.laser)drawLaser(t,P);
  drawTruss(t,P);
  if(state.smoke)drawSmoke(t);
- drawConfetti();
  if(state.audience)drawAudience(t);
- if(state.strobe&&!reduced){
-  const ph=t%0.234375;
-  if(ph<0.045){ctx.fillStyle="rgba(255,255,255,.42)";ctx.fillRect(0,0,W,H);}
+ drawConfetti();
+ if(state.strobe){
+  if(reduced){
+   const pulse=Math.max(0,Math.sin(t*Math.PI*2/0.9375));
+   ctx.fillStyle="rgba(255,255,255,"+(0.13*pulse*pulse)+")";ctx.fillRect(0,0,W,H);
+  }else{
+   const ph=t%0.234375;
+   if(ph<0.045){ctx.fillStyle="rgba(255,255,255,.42)";ctx.fillRect(0,0,W,H);}
+  }
  }
  if(blackout){ctx.fillStyle="rgba(0,0,5,.55)";ctx.fillRect(0,0,W,H);
   if(state.audience)drawAudience(t);}
