@@ -293,6 +293,26 @@ function applyLiveEq(){
   else if(v<0){ liveEq.type="lowpass"; liveEq.frequency.setTargetAtTime(18000*Math.pow(300/18000,-v/100),now,0.03); }
   else{ liveEq.type="highpass"; liveEq.frequency.setTargetAtTime(20*Math.pow(2500/20,v/100),now,0.03); }
 }
+function connectReverb(ctx,source,dest){
+  // 固定の軽いリバーブ（生成したステレオのインパルス応答を使う）
+  const dur=1.8, len=Math.floor(ctx.sampleRate*dur);
+  const ir=ctx.createBuffer(2,len,ctx.sampleRate);
+  let seed=123456789;
+  const rand=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296*2-1; };
+  for(let ch=0;ch<2;ch++){
+    const d=ir.getChannelData(ch);
+    for(let i=0;i<len;i++){
+      const x=i/len;
+      d[i]=rand()*Math.pow(1-x,2.6);
+    }
+  }
+  const pre=ctx.createDelay(0.05); pre.delayTime.value=0.012;
+  const conv=ctx.createConvolver(); conv.buffer=ir; conv.normalize=true;
+  const hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=220;
+  const lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=6500;
+  const wet=ctx.createGain(); wet.gain.value=0.15;
+  source.connect(pre); pre.connect(conv); conv.connect(hp); hp.connect(lp); lp.connect(wet); wet.connect(dest);
+}
 function ensureCtx(){
   if(actx) { if(actx.state==="suspended") actx.resume(); return actx; }
   actx=new (window.AudioContext||window.webkitAudioContext)();
@@ -300,7 +320,8 @@ function ensureCtx(){
   passLP=actx.createBiquadFilter(); passHP=actx.createBiquadFilter(); passFade=actx.createGain();
   liveEq=actx.createBiquadFilter(); liveEq.Q.value=0.9;
   const comp=actx.createDynamicsCompressor();
-  master.connect(passLP); passLP.connect(passHP); passHP.connect(passFade); passFade.connect(liveEq); liveEq.connect(comp); comp.connect(actx.destination);
+  master.connect(passLP); connectReverb(actx,master,passLP);
+  passLP.connect(passHP); passHP.connect(passFade); passFade.connect(liveEq); liveEq.connect(comp); comp.connect(actx.destination);
   applyPassStatic(); applyLiveEq();
   // シンセ用の軽いディレイ
   delaySend=actx.createGain(); delaySend.gain.value=0.25;
@@ -574,7 +595,7 @@ function encodeWav(buffer){
 }
 $("export").onclick=async()=>{
   const bars=EXPORT_BARS;
-  const dur=stepDur()*STEPS*bars+0.5;
+  const dur=stepDur()*STEPS*bars+2.0; // リバーブの余韻ぶん
   $("expmsg").textContent="書き出し中…";
   $("export").disabled=true;
   try{
@@ -584,7 +605,8 @@ $("export").onclick=async()=>{
     const comp=oc.createDynamicsCompressor();
     const lp=oc.createBiquadFilter(), hp=oc.createBiquadFilter(), fade=oc.createGain();
     schedulePassFilter(lp,hp,fade,0.05,stepDur()*STEPS,passFilterOn);
-    out.connect(lp); lp.connect(hp); hp.connect(fade); fade.connect(comp);
+    out.connect(lp); connectReverb(oc,out,lp);
+    lp.connect(hp); hp.connect(fade); fade.connect(comp);
     comp.connect(oc.destination);
     const send=oc.createGain(); send.gain.value=0.25;
     const dl=oc.createDelay(1); dl.delayTime.value=60/bpm*0.75;
