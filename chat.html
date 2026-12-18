@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja" style="background:#ffe6f2;color-scheme:light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#ffe6f2">
+<title>チャットルーム｜刈谷みゆのホムペ</title><meta name="description" content="昔のチャットルームを再現したページです♪ 過去ログが残っていて、入室すると誰かが入ってきたり、（・ω・）ノシ とだけ残して退出したりします☆"><link rel="canonical" href="https://kariyamiyu.pages.dev/chat"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="チャットルーム｜刈谷みゆのホムペ"><meta property="og:description" content="昔のチャットルームの再現です♪ 入室して、ひとこと書いてみてね☆"><meta property="og:url" content="https://kariyamiyu.pages.dev/chat"><meta name="twitter:card" content="summary"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<style>
+html{background:#ffe6f2;color-scheme:light}
+body{margin:0;background:#ffe6f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='52'%3E%3Ctext x='2' y='20' font-size='17' fill='%23ffb7d5'%3E%E2%98%86%3C/text%3E%3Ctext x='30' y='44' font-size='11' fill='%23ffc7de'%3E%E2%9C%A6%3C/text%3E%3Ctext x='34' y='14' font-size='9' fill='%23ffd3e8'%3E%E2%98%86%3C/text%3E%3C/svg%3E");color:#5a3a5e;font-family:"MS PGothic","Hiragino Maru Gothic ProN",sans-serif;font-size:13px}
+.wrap{max-width:480px;margin:0 auto;padding:10px;box-sizing:border-box}
+table.frame{width:100%;table-layout:fixed;border:3px double #ff8fbf;background:#fffafc;border-collapse:separate}
+td{padding:10px;vertical-align:top}
+h1{text-align:center;font-size:22px;color:#e7549b;text-shadow:2px 2px 0 #ffd3e8;margin:6px 0 2px}
+.center{text-align:center}.small{font-size:11px;color:#a34a7d}
+.kira{text-align:center;color:#ff8fbf;letter-spacing:2px;margin:2px 0}
+.room{border:2px groove #ffb7d5;background:#fff}
+.room-head{background:linear-gradient(#fff0f7,#ffd3e8);border-bottom:1px solid #ffb7d5;padding:5px 8px;font-weight:bold;color:#c2437f}
+.members{border-bottom:1px dashed #ffb7d5;background:#fff7fb;padding:5px 8px;font-size:11px;line-height:1.7;word-break:break-all}
+.members b{color:#c2437f}
+#log{height:340px;overflow-y:auto;padding:8px;font-size:13px;line-height:1.65;word-break:break-all;-webkit-overflow-scrolling:touch}
+#log .sys{color:#8a7a8e}
+#log .name{font-weight:bold}
+#log .time{color:#b08aa8;font-size:11px}
+#log .past{opacity:.75}
+#log hr{border:none;border-top:1px dashed #ffb7d5;margin:8px 0}
+form{margin:0}
+.row{display:flex;gap:6px;margin-top:8px}
+input[type=text]{box-sizing:border-box;border:1px inset #ffb7d5;background:#fff;color:#5a3a5e;font:inherit;padding:7px;border-radius:3px;min-width:0}
+#name{width:9em;flex:0 1 9em}
+#comment{flex:1}
+button{font:inherit;font-weight:bold;color:#fff;background:linear-gradient(#ff9ec7,#e7549b);border:1px solid #c2437f;border-radius:4px;padding:7px 14px;cursor:pointer;box-shadow:0 2px 0 #c2437f;white-space:nowrap}
+button:active{transform:translateY(1px);box-shadow:0 1px 0 #c2437f}
+button:disabled{background:#e8c8da;border-color:#d8a8c2;box-shadow:none;cursor:default}
+#leave{background:linear-gradient(#fff,#ffe0ef);color:#c2437f}
+.note{margin:8px 0 0}
+@media (max-width:380px){#log{height:300px}#name{width:7em;flex-basis:7em}button{padding:7px 10px}}
+</style></head><body style="background-color:#ffe6f2"><div class="wrap">
+<table class="frame"><tr><td>
+<p class="kira">⋆｡°✩₊˚.⋆ ⋆.˚₊✩°｡⋆</p>
+<h1>＊ チャットルーム ＊</h1>
+<p class="center" style="margin:2px 0 8px">みゆの部屋へようこそ♪<br><span class="small">名前を入れて入室してね☆</span></p>
+
+<div class="room">
+<div class="room-head">■ みゆのチャットルーム</div>
+<div class="members"><b>入室者：</b><span id="members"></span></div>
+<div id="log" aria-live="polite"></div>
+</div>
+
+<form id="enter-form" class="row">
+<input type="text" id="name" maxlength="16" placeholder="お名前" autocomplete="off" aria-label="お名前">
+<button type="submit" id="enter">入室する</button>
+</form>
+<form id="say-form" class="row" hidden>
+<input type="text" id="comment" maxlength="120" placeholder="ひとことどうぞ♪" autocomplete="off" aria-label="コメント">
+<button type="submit" id="say">発言</button>
+<button type="button" id="leave">退室</button>
+</form>
+
+<p class="small note">※昔のチャットルームの再現です。入ってくる人は自動の演出で、本当に誰かが書き込んでいるわけではありません。書いたことはどこにも保存されません。</p>
+<p class="center"><a href="./">← ホムペ</a> <a href="https://x.com/intent/tweet?text=%E6%98%94%E3%81%AE%E3%83%81%E3%83%A3%E3%83%83%E3%83%88%E3%83%AB%E3%83%BC%E3%83%A0%E3%81%8C%E3%81%82%E3%82%8B%E3%83%9B%E3%83%A0%E3%83%9A%E2%99%AA%20%E5%85%A5%E5%AE%A4%E3%81%97%E3%81%A6%E3%81%BF%E3%81%A6%E3%81%AD%E2%98%86&amp;url=https%3A%2F%2Fkariyamiyu.pages.dev%2Fchat" target="_blank" rel="noopener" aria-label="Xでシェア（ツイート）する" style="margin-left:10px;vertical-align:middle;display:inline-flex;align-items:center;gap:7px;background:linear-gradient(#2bb3f5,#1b95e0);color:#fff;text-decoration:none;font-weight:bold;font-size:13px;line-height:1;padding:8px 16px 8px 12px;border:1px solid #1683c2;border-radius:999px;box-shadow:0 2px 0 #1273ad,inset 0 1px 0 rgba(255,255,255,.45);text-shadow:0 1px 1px rgba(0,60,100,.35)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:#fff"><path d="M22 5.8c-.7.3-1.5.6-2.3.7.8-.5 1.5-1.3 1.8-2.3-.8.5-1.7.8-2.6 1A4.1 4.1 0 0 0 12 8.9 11.6 11.6 0 0 1 3.4 4.6a4.1 4.1 0 0 0 1.3 5.5c-.7 0-1.3-.2-1.9-.5v.1c0 2 1.4 3.7 3.3 4-.6.2-1.2.2-1.8.1a4.1 4.1 0 0 0 3.8 2.8A8.3 8.3 0 0 1 2 18.4a11.7 11.7 0 0 0 6.3 1.8c7.5 0 11.7-6.3 11.7-11.7v-.5c.8-.6 1.5-1.3 2-2.2z"/></svg>ツイートする</a></p>
+</td></tr></table>
+</div>
+<script>
+(function(){
+"use strict";
+var log=document.getElementById('log'),membersEl=document.getElementById('members');
+var enterForm=document.getElementById('enter-form'),sayForm=document.getElementById('say-form');
+var nameInput=document.getElementById('name'),commentInput=document.getElementById('comment');
+var COLORS={'みゆ':'#e7549b','ゆき':'#4a7fc2','ねむいひと':'#7a6fc2','さくら':'#d96a8a','たかし':'#4a9e6a','ROMのひと':'#999999'};
+var members=['ゆき＠ROM','ねむいひと＠ROM','ROMのひと'];
+var me=null,stage=0,timers=[];
+function pad(n){return (n<10?'0':'')+n;}
+function now(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());}
+function scrollLog(){log.scrollTop=log.scrollHeight;}
+function addLine(build,past){
+  var div=document.createElement('div');if(past)div.className='past';
+  build(div);log.appendChild(div);scrollLog();return div;
+}
+function sys(text,past){
+  addLine(function(div){
+    var s=document.createElement('span');s.className='sys';s.textContent=text;div.appendChild(s);
+  },past);
+}
+function say(name,text,time,past){
+  addLine(function(div){
+    var n=document.createElement('span');n.className='name';
+    n.style.color=COLORS[name]||'#c2437f';n.textContent=name;
+    var t=document.createElement('span');t.className='time';t.textContent=' ('+(time||now())+')';
+    div.appendChild(n);div.appendChild(document.createTextNode('：'+text));div.appendChild(t);
+  },past);
+}
+function renderMembers(){membersEl.textContent=members.join('、');}
+function join(name){
+  if(members.indexOf(name)<0)members.push(name);
+  renderMembers();sys('○ '+name+'さんが入室しました');
+}
+function leave(name,note){
+  var i=members.indexOf(name);if(i>=0)members.splice(i,1);
+  renderMembers();sys('○ '+name+'さんが退室しました'+(note?'（'+note+'）':''));
+}
+function later(ms,fn){timers.push(setTimeout(fn,ms));}
+function clearTimers(){timers.forEach(clearTimeout);timers=[];}
+
+/* 過去ログ */
+sys('― 過去ログ ―',true);
+say('みゆ','こんばんはー♪ ホムペ更新したよ☆','23:41:07',true);
+say('ゆき','こんばんは！見たよー、キラキラ増えてた','23:41:32',true);
+say('みゆ','ありがとう♡ カウンターも回してね','23:42:03',true);
+say('ねむいひと','キリ番まであと少しだったのに……','23:42:45',true);
+say('ゆき','ROMってる人、今日もいるね','23:43:10',true);
+sys('○ さくらさんが入室しました',true);
+say('さくら','（・ω・）ノシ','23:43:26',true);
+sys('○ さくらさんが退室しました',true);
+say('みゆ','あ……','23:43:40',true);
+say('ねむいひと','いつものだ','23:43:52',true);
+say('みゆ','そろそろ寝ます。おやすみなさい☆','23:44:15',true);
+sys('○ みゆさんが退室しました',true);
+log.appendChild(document.createElement('hr'));
+sys('（過去ログはここまでです）');
+renderMembers();scrollLog();
+
+/* 入室後の演出：誰かが入ってきて、こちらが書くとノシだけ残して去る */
+function scheduleGuest(){
+  later(3500,function(){
+    if(!me||stage!==1)return;
+    stage=2;join('さくら');
+  });
+}
+function afterMyComment(){
+  if(stage===1){
+    /* ゲストが来る前に書いたら、少し待ってから来て去る */
+    stage=3;
+    later(2500,function(){if(!me)return;join('さくら');
+      later(2200,function(){if(!me)return;say('さくら','（・ω・）ノシ');
+        later(900,function(){if(!me)return;leave('さくら');stage=4;scheduleMiyu();});
+      });
+    });
+  }else if(stage===2){
+    stage=3;
+    later(1800,function(){if(!me)return;say('さくら','（・ω・）ノシ');
+      later(900,function(){if(!me)return;leave('さくら');stage=4;scheduleMiyu();});
+    });
+  }else if(stage===5){
+    stage=6;
+    later(6000,function(){
+      if(!me)return;join('たかし');
+      later(1600,function(){if(!me)return;say('たかし','こんばんはー');
+        later(1400,function(){if(!me)return;leave('たかし');stage=7;});
+      });
+    });
+  }
+}
+function scheduleMiyu(){
+  later(7000,function(){
+    if(!me||stage!==4)return;
+    join('みゆ');
+    later(1500,function(){if(!me)return;leave('みゆ','接続が切れました');stage=5;});
+  });
+}
+
+enterForm.addEventListener('submit',function(e){
+  e.preventDefault();
+  me=(nameInput.value||'').trim()||'名無しさん';
+  enterForm.hidden=true;sayForm.hidden=false;
+  join(me);stage=1;scheduleGuest();
+  commentInput.focus();
+});
+sayForm.addEventListener('submit',function(e){
+  e.preventDefault();
+  var text=(commentInput.value||'').trim();
+  if(!text||!me)return;
+  say(me,text);commentInput.value='';commentInput.focus();
+  afterMyComment();
+});
+document.getElementById('leave').addEventListener('click',function(){
+  if(!me)return;
+  clearTimers();leave(me);me=null;stage=0;
+  sayForm.hidden=true;enterForm.hidden=false;nameInput.focus();
+});
+})();
+</script></body></html>
