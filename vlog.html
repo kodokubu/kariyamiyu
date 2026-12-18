@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>vlogメーカー｜刈谷みゆ</title><meta name="description" content="ブラウザだけで、選んだ動画の真ん中2秒ずつと、ゆっくりズームする写真をつないで1本のvlogにできるメーカーです。撮影日時や一言も入れられます。刈谷みゆのホムペ内コンテンツ。"><link rel="canonical" href="https://kariyamiyu.pages.dev/vlog"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="vlogメーカー｜刈谷みゆ"><meta property="og:description" content="選んだ動画の真ん中2秒ずつと、ゆっくりズームする写真をつないで、1本のvlogにできます。撮影日時や一言も入れられます。"><meta property="og:url" content="https://kariyamiyu.pages.dev/vlog"><meta name="twitter:card" content="summary"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<title>vlogメーカー｜刈谷みゆ</title><meta name="description" content="ブラウザだけで、選んだ動画の真ん中2秒ずつと、ゆっくりズームする写真をつないで1本のvlogにできるメーカーです。撮影日時や一言も入れられます。刈谷みゆのホムペ内コンテンツ。"><link rel="canonical" href="https://kariyamiyu.pages.dev/vlog"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="vlogメーカー｜刈谷みゆ"><meta property="og:description" content="選んだ動画の真ん中2秒ずつと、ゆっくりズームする写真をつないで、1本のvlogにできます。撮影日時や一言も入れられます。"><meta property="og:url" content="https://kariyamiyu.pages.dev/vlog"><meta name="twitter:card" content="summary"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap" rel="stylesheet"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#14151a;color:#e8e9ee;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-size:14px;line-height:1.6}
@@ -90,9 +90,9 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <div class="setrow">
 <label>撮影日時
 <select id="datemode">
-<option value="datetime" selected>年月日＋時間</option>
+<option value="datetime">年月日＋時間</option>
 <option value="date">年月日だけ</option>
-<option value="time">時間だけ</option>
+<option value="time" selected>時間だけ</option>
 <option value="none">表示しない</option>
 </select></label>
 <label><input type="checkbox" id="commenton" checked> 一言を表示する</label>
@@ -113,7 +113,7 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <label id="bgmvolrow" style="display:none">BGMの音量 <input type="range" id="bgmvol" min="0" max="100" value="80"></label>
 <label><input type="checkbox" id="mute"> 音を出さずに作る</label>
 </div>
-<p class="small">撮影日時は、動画の中の作成日時・写真のEXIF撮影日時（無ければファイルの更新日時）を使います。一言は、上のリストで1つごとに書けます。</p>
+<p class="small">撮影日時は、動画の中の作成日時・写真のEXIF撮影日時（無ければファイルの更新日時）を使います。一言は、上のリストで1つごとに書けます。時刻と一言は、画面の真ん中に白文字で出ます。</p>
 </section>
 
 <section class="card">
@@ -590,39 +590,33 @@ function drawPlaceholder(){
   ctx.textAlign="center";ctx.textBaseline="middle";
   ctx.fillText("プレビューを押すとここに流れます",cv.width/2,cv.height/2);
 }
-function pillText(text,x,y,size,align){
-  ctx.font="bold "+size+"px 'Hiragino Maru Gothic ProN','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif";
+/* 時刻と一言：画面の真ん中に、白文字・丸ゴシックでシンプルに重ねる */
+const MARU_FONT="'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','Zen Maru Gothic','Hiragino Kaku Gothic ProN',sans-serif";
+function fitSize(text,size,maxWidth,weight){
+  ctx.font=weight+" "+size+"px "+MARU_FONT;
   const tw=ctx.measureText(text).width;
-  const padX=size*0.55,padY=size*0.32;
-  let bx=x;
-  if(align==="center")bx=x-tw/2-padX;
-  else if(align==="right")bx=x-tw-padX*2;
-  else bx=x;
-  const bw=tw+padX*2,bh=size+padY*2,by=y-bh/2;
-  ctx.fillStyle="rgba(0,0,0,0.45)";
-  const r=bh/2;
-  ctx.beginPath();
-  ctx.moveTo(bx+r,by);
-  ctx.arcTo(bx+bw,by,bx+bw,by+bh,r);
-  ctx.arcTo(bx+bw,by+bh,bx,by+bh,r);
-  ctx.arcTo(bx,by+bh,bx,by,r);
-  ctx.arcTo(bx,by,bx+bw,by,r);
-  ctx.closePath();ctx.fill();
-  ctx.fillStyle="#fff";
-  ctx.textAlign="left";ctx.textBaseline="middle";
-  ctx.shadowColor="rgba(0,0,0,0.6)";ctx.shadowBlur=size*0.12;
-  ctx.fillText(text,bx+padX,y+size*0.04);
-  ctx.shadowBlur=0;
+  if(tw>maxWidth)size=Math.max(14,size*maxWidth/tw);
+  return size;
 }
-function dateLabel(item,offsetSec){
+function centerText(text,y,size,weight){
+  ctx.font=weight+" "+size+"px "+MARU_FONT;
+  ctx.fillStyle="#fff";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.shadowColor="rgba(0,0,0,0.45)";
+  ctx.shadowBlur=size*0.22;
+  ctx.shadowOffsetY=size*0.045;
+  ctx.fillText(text,cv.width/2,y);
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+}
+function dateParts(item,offsetSec){
   const mode=$("datemode").value;
-  if(mode==="none"||!item.date)return "";
+  if(mode==="none"||!item.date)return null;
   const d=new Date(item.date.getTime()+(offsetSec||0)*1000);
   const ymd=d.getFullYear()+"."+pad2(d.getMonth()+1)+"."+pad2(d.getDate());
   const hm=pad2(d.getHours())+":"+pad2(d.getMinutes());
-  if(mode==="date")return ymd;
-  if(mode==="time")return hm+":"+pad2(d.getSeconds());
-  return ymd+" "+hm;
+  if(mode==="date")return {sub:"",main:ymd};
+  if(mode==="time")return {sub:"",main:hm};
+  return {sub:ymd,main:hm};
 }
 function drawFrame(item,progress){
   ctx.fillStyle="#000";ctx.fillRect(0,0,cv.width,cv.height);
@@ -641,16 +635,21 @@ function drawFrame(item,progress){
       ctx.drawImage(player,(cv.width-dw)/2,(cv.height-dh)/2,dw,dh);
     }
   }
-  const margin=Math.max(14,cv.width*0.03);
-  const dl=dateLabel(item,item.kind==="image"?0:player.currentTime);
-  if(dl)pillText(dl,margin,margin+cv.width*0.028,Math.max(18,cv.width*0.034),"left");
+  const parts=dateParts(item,item.kind==="image"?0:player.currentTime);
   const comment=$("commenton").checked?item.comment.trim():"";
-  if(comment){
-    let size=Math.max(24,cv.width*0.052);
-    ctx.font="bold "+size+"px 'Hiragino Maru Gothic ProN','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif";
-    const tw=ctx.measureText(comment).width;
-    if(tw>cv.width*0.86)size=Math.max(16,size*cv.width*0.86/tw);
-    pillText(comment,cv.width/2,cv.height-margin-size*0.8,size,"center");
+  if(!parts&&!comment)return;
+  const unit=Math.min(cv.width,cv.height);
+  const maxWidth=cv.width*0.88;
+  const lines=[];
+  if(parts&&parts.sub)lines.push({text:parts.sub,size:fitSize(parts.sub,Math.max(18,unit*0.04),maxWidth,700),weight:700,gap:0.28});
+  if(parts)lines.push({text:parts.main,size:fitSize(parts.main,Math.max(30,unit*0.082),maxWidth,800),weight:800,gap:0.32});
+  if(comment)lines.push({text:comment,size:fitSize(comment,Math.max(22,unit*0.062),maxWidth,700),weight:700,gap:0});
+  const total=lines.reduce((a,l,i)=>a+l.size+(i<lines.length-1?l.size*l.gap:0),0);
+  let y=cv.height/2-total/2;
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i];
+    centerText(l.text,y+l.size/2,l.size,l.weight);
+    y+=l.size+(i<lines.length-1?l.size*l.gap:0);
   }
 }
 
@@ -733,6 +732,9 @@ async function run(record){
   ensureAudio();
   applyAudioSettings();
   working=true;cancelled=false;
+  if(document.fonts&&document.fonts.load){
+    try{await Promise.race([Promise.all([document.fonts.load("800 40px 'M PLUS Rounded 1c'"),document.fonts.load("700 40px 'M PLUS Rounded 1c'")]),new Promise(r=>setTimeout(r,1500))]);}catch(e){}
+  }
   renderItems();
   $("cancel").style.display="inline-block";
   $("progwrap").style.display="block";
