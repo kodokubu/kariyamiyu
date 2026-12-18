@@ -149,8 +149,15 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 
 <section class="card">
 <h2><span class="num">5</span>仕上げ</h2>
+<div class="row"><label>効果</label>
+<div class="btnrow" id="effects">
+<button type="button" data-fx="none">なし</button>
+<button type="button" data-fx="tv" class="sel">アナログテレビ風</button>
+<button type="button" data-fx="film">映画風</button>
+<button type="button" data-fx="dv">ハンディカム風</button>
+</div>
+<p class="small" id="fxnote">走査線・横ブレ・色にじみのブラウン管感</p></div>
 <div class="btnrow">
-<button type="button" id="tv" class="sel">アナログテレビ風 ON</button>
 <button type="button" id="shake">手持ち風 OFF</button>
 </div>
 <div class="row"><label>音量<span class="val" id="volval">100%</span></label>
@@ -188,7 +195,7 @@ const cv=$("cv"),ctx=cv.getContext("2d");
 const off=document.createElement("canvas");off.width=W;off.height=H;
 const octx=off.getContext("2d");
 const vid=$("vid");
-let hasFile=false,duration=0,mode="crop",tvOn=true,shakeOn=false,textColor="#ffffff";
+let hasFile=false,duration=0,mode="crop",effectKey="tv",shakeOn=false,textColor="#ffffff";
 let trimS=0,trimE=0;
 let fontKey="maru",edgeKey="black";
 let fadeInSec=0,fadeOutSec=0;
@@ -389,10 +396,15 @@ $("fadeout").addEventListener("click",()=>{
   $("fadeout").classList.toggle("sel",!!fadeOutSec);
   $("fadeout").textContent="フェードアウト "+(fadeOutSec?"ON":"OFF");
 });
-$("tv").addEventListener("click",()=>{
-  tvOn=!tvOn;
-  $("tv").classList.toggle("sel",tvOn);
-  $("tv").textContent="アナログテレビ風 "+(tvOn?"ON":"OFF");
+const FX_NOTES={
+  none:"効果なし、そのままの映像です",
+  tv:"走査線・横ブレ・色にじみのブラウン管感",
+  film:"細かいグレイン・ハレーション・明るいところに横フレア（35mm＋アナモフィック風）",
+  dv:"色収差・インターレースっぽい線・少し粗いノイズと濃い色（オールドDV風）"
+};
+btnGroup("effects",b=>{
+  effectKey=b.dataset.fx;
+  $("fxnote").textContent=FX_NOTES[effectKey]||"";
 });
 $("shake").addEventListener("click",()=>{
   shakeOn=!shakeOn;
@@ -440,6 +452,115 @@ const scanPat=(()=>{
   pc.fillStyle="rgba(255,255,255,0.045)";pc.fillRect(0,0,4,1);
   return ctx.createPattern(p,"repeat");
 })();
+/* インターレースっぽい横線（ハンディカム風） */
+const interPat=(()=>{
+  const p=document.createElement("canvas");p.width=4;p.height=3;
+  const pc=p.getContext("2d");
+  pc.fillStyle="rgba(10,10,20,0.16)";pc.fillRect(0,2,4,1);
+  return ctx.createPattern(p,"repeat");
+})();
+/* グレイン（毎フレームずらして使う小さなノイズパターン） */
+function makeGrain(size,block){
+  const p=document.createElement("canvas");p.width=size;p.height=size;
+  const pc=p.getContext("2d");
+  for(let y=0;y<size;y+=block){
+    for(let x=0;x<size;x+=block){
+      const v=Math.floor(Math.random()*256);
+      pc.fillStyle="rgba("+v+","+v+","+v+","+(Math.random()*0.55).toFixed(3)+")";
+      pc.fillRect(x,y,block,block);
+    }
+  }
+  return ctx.createPattern(p,"repeat");
+}
+const filmGrain=makeGrain(160,1);
+const dvGrain=makeGrain(160,2);
+function drawGrain(pat,alpha){
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  const ox=-Math.floor(Math.random()*160),oy=-Math.floor(Math.random()*160);
+  ctx.translate(ox,oy);
+  ctx.fillStyle=pat;
+  ctx.fillRect(-ox,-oy,W,H);
+  ctx.restore();
+}
+/* ハレーション／白飛び：小さく縮小した映像を拡大して重ねる軽いぼかし */
+const glow=document.createElement("canvas");glow.width=180;glow.height=320;
+const gctx=glow.getContext("2d");
+function drawGlow(alpha,tint){
+  gctx.globalCompositeOperation="source-over";
+  gctx.clearRect(0,0,180,320);
+  try{gctx.filter="brightness(0.55) contrast(1.7)";}catch(e){}
+  gctx.drawImage(off,0,0,180,320);
+  try{gctx.filter="none";}catch(e){}
+  if(tint){
+    gctx.globalCompositeOperation="source-atop";
+    gctx.fillStyle=tint;
+    gctx.fillRect(0,0,180,320);
+  }
+  ctx.save();
+  ctx.globalCompositeOperation="screen";
+  ctx.globalAlpha=alpha;
+  ctx.drawImage(glow,0,0,W,H);
+  ctx.restore();
+}
+/* アナモフィック風の横フレア：明るい場所を小さくサンプリングして探す */
+const samp=document.createElement("canvas");samp.width=36;samp.height=64;
+const sctx=samp.getContext("2d",{willReadFrequently:true});
+let flares=[];
+function updateFlares(){
+  sctx.drawImage(off,0,0,36,64);
+  let d;
+  try{d=sctx.getImageData(0,0,36,64).data;}catch(e){flares=[];return;}
+  const cand=[];
+  for(let y=0;y<64;y++){
+    for(let x=0;x<36;x++){
+      const i=(y*36+x)*4;
+      const lum=(d[i]*3+d[i+1]*4+d[i+2]*2)/9;
+      if(lum>205)cand.push({x:x,y:y,lum:lum});
+    }
+  }
+  cand.sort((a,b)=>b.lum-a.lum);
+  flares=[];
+  for(const c of cand){
+    if(flares.length>=3)break;
+    if(flares.some(f=>Math.abs(f.y-c.y)<7))continue;
+    flares.push(c);
+  }
+}
+function drawFlares(){
+  if(!flares.length)return;
+  ctx.save();
+  ctx.globalCompositeOperation="lighter";
+  for(const f of flares){
+    const cx=(f.x+0.5)/36*W,cy=(f.y+0.5)/64*H;
+    const a=clamp((f.lum-205)/50,0,1)*0.45+0.10;
+    const len=560;
+    const g=ctx.createLinearGradient(cx-len/2,0,cx+len/2,0);
+    g.addColorStop(0,"rgba(90,160,255,0)");
+    g.addColorStop(0.5,"rgba(150,205,255,"+a.toFixed(3)+")");
+    g.addColorStop(1,"rgba(90,160,255,0)");
+    ctx.fillStyle=g;
+    ctx.fillRect(cx-len/2,cy-2,len,4);
+    ctx.fillStyle="rgba(225,242,255,"+(a*0.7).toFixed(3)+")";
+    ctx.fillRect(cx-len*0.32,cy-0.75,len*0.64,1.5);
+    /* 楕円形の光のにじみ */
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.scale(3.2,1);
+    const rg=ctx.createRadialGradient(0,0,0,0,0,46);
+    rg.addColorStop(0,"rgba(160,210,255,"+(a*0.32).toFixed(3)+")");
+    rg.addColorStop(1,"rgba(160,210,255,0)");
+    ctx.fillStyle=rg;
+    ctx.beginPath();ctx.arc(0,0,46,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function drawVignette(inner,outer,color){
+  const v=ctx.createRadialGradient(W/2,H/2,H*inner,W/2,H/2,H*outer);
+  v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,color);
+  ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+}
 let frame=0;
 function render(){
   frame++;
@@ -456,7 +577,7 @@ function render(){
     ctx.scale(1.04,1.04);
     ctx.translate(-W/2,-H/2);
   }
-  if(tvOn&&hasFile){
+  if(hasFile&&effectKey==="tv"){
     ctx.save();
     ctx.globalAlpha=0.28;ctx.globalCompositeOperation="lighter";
     try{ctx.filter="hue-rotate(90deg) saturate(2)";}catch(e){}
@@ -489,6 +610,42 @@ function render(){
       ctx.fillRect(Math.random()*W,Math.random()*H,2,2);
     }
     ctx.globalAlpha=1;
+  }else if(hasFile&&effectKey==="film"){
+    /* 映画風：なだらかな階調＋暖色寄り、細かいグレイン、ハレーション、横フレア */
+    ctx.save();
+    /* フィルムの微妙な揺れ（ゲートウィーブ） */
+    ctx.translate(Math.sin(frame*0.11)*0.7,Math.cos(frame*0.09)*0.9);
+    try{ctx.filter="contrast(1.05) saturate(0.86) brightness(1.02) sepia(0.14)";}catch(e){}
+    ctx.drawImage(off,-2,-2,W+4,H+4);
+    ctx.restore();
+    drawGlow(0.20,"rgba(255,170,90,0.35)");
+    if(frame%6===0)updateFlares();
+    drawFlares();
+    drawGrain(filmGrain,0.10);
+    drawVignette(0.38,0.78,"rgba(12,7,4,0.30)");
+  }else if(hasFile&&effectKey==="dv"){
+    /* ハンディカム風：濃い色・色収差・インターレース線・粗めノイズ・たまに微ブレ */
+    const jx=(Math.random()<0.06)?(Math.random()-0.5)*3:0;
+    const jy=(Math.random()<0.06)?(Math.random()-0.5)*2:0;
+    ctx.save();
+    ctx.globalAlpha=0.16;ctx.globalCompositeOperation="lighter";
+    try{ctx.filter="hue-rotate(70deg) saturate(2.2)";}catch(e){}
+    ctx.drawImage(off,-2.5+jx,jy);
+    try{ctx.filter="hue-rotate(-70deg) saturate(2.2)";}catch(e){}
+    ctx.drawImage(off,2.5+jx,jy);
+    ctx.restore();
+    ctx.save();
+    try{ctx.filter="contrast(1.13) saturate(1.28) brightness(1.05)";}catch(e){}
+    ctx.drawImage(off,jx,jy);
+    ctx.restore();
+    drawGlow(0.10,null);
+    ctx.fillStyle=interPat;ctx.fillRect(0,0,W,H);
+    drawGrain(dvGrain,0.13);
+    if(Math.random()<0.05){
+      ctx.fillStyle="rgba(255,255,255,0.10)";
+      ctx.fillRect(0,Math.random()*H,W,2);
+    }
+    drawVignette(0.42,0.80,"rgba(0,0,24,0.18)");
   }else{
     ctx.drawImage(off,0,0);
   }
