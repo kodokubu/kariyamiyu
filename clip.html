@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ランダム切り出しメーカー｜刈谷みゆ</title><meta name="description" content="ブラウザだけで、動画の中からランダムに1.5秒ずつ5つのクリップを切り出して保存できるメーカーです。刈谷みゆのホムペ内コンテンツ。"><link rel="canonical" href="https://kariyamiyu.pages.dev/clip"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="ランダム切り出しメーカー｜刈谷みゆ"><meta property="og:description" content="ブラウザだけで、動画の中からランダムに1.5秒ずつ5つのクリップを切り出して保存できるメーカーです。"><meta property="og:url" content="https://kariyamiyu.pages.dev/clip"><meta name="twitter:card" content="summary"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#14151a;color:#e8e9ee;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-size:14px;line-height:1.6}
+header{display:flex;align-items:center;gap:12px;max-width:860px;margin:0 auto;padding:18px 16px 4px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;letter-spacing:.04em}
+header h1 .pink{color:#ff7eb6}
+header .sub{color:#9aa0ae;font-size:12px}
+header a{color:#9aa0ae;text-decoration:none;font-size:13px}
+header a:hover{color:#ff7eb6}
+header .spacer{margin-left:auto}
+main{max-width:860px;margin:0 auto;padding:12px 16px 40px}
+.card{background:#1e2027;border:1px solid #2c2f38;border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:14px;margin:0 0 10px;color:#fff}
+.card h2 .num{display:inline-block;background:#ff7eb6;color:#1a0d14;border-radius:6px;padding:0 7px;margin-right:8px;font-size:12px;font-weight:bold}
+button{background:#2a2d36;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8px;padding:7px 14px;cursor:pointer;font-family:inherit;font-size:13px}
+button:hover:not(:disabled){border-color:#ff7eb6}
+button:disabled{opacity:.4;cursor:default}
+button.big{font-size:15px;padding:10px 26px;font-weight:bold;background:#ff7eb6;color:#1a0d14;border-color:#ff7eb6}
+button.big:disabled{background:#2a2d36;color:#e8e9ee;border-color:#3a3e4a}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;align-items:center}
+.small{font-size:12px;color:#9aa0ae}
+.center{text-align:center}
+#stage{position:relative;background:#000;border:1px solid #33363f;border-radius:10px;overflow:hidden;min-height:180px;display:flex;align-items:center;justify-content:center}
+#vid{width:100%;max-height:52vh;display:none;background:#000}
+#dropmsg{color:#9aa0ae;text-align:center;padding:36px 16px;line-height:1.9}
+#fname{color:#9aa0ae;font-size:12px;word-break:break-all;margin:6px 0 0}
+.setrow{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.setrow label{display:flex;align-items:center;gap:8px;color:#c9cdd6}
+input[type=number]{width:72px;font-family:inherit;font-size:15px;padding:6px 8px;border:1px solid #3a3e4a;border-radius:8px;background:#14151a;color:#e8e9ee;text-align:center}
+input[type=checkbox]{width:18px;height:18px;accent-color:#ff7eb6}
+#progwrap{display:none;margin:10px 0}
+#progbar{height:12px;border-radius:6px;background:#14151a;border:1px solid #3a3e4a;overflow:hidden}
+#progfill{height:100%;width:0;background:linear-gradient(90deg,#ff7eb6,#c9a0ff);transition:width .2s}
+.blink{animation:bl 1s steps(2) infinite;color:#ff7eb6;font-weight:bold}
+@keyframes bl{50%{opacity:0}}
+#results{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.clip{background:#14151a;border:1px solid #2c2f38;border-radius:10px;padding:10px}
+.clip video{width:100%;border-radius:6px;background:#000;display:block}
+.clip .meta{font-size:12px;color:#9aa0ae;margin:8px 0 6px;font-variant-numeric:tabular-nums}
+.clip a.dl{display:inline-block;background:#ff7eb6;color:#1a0d14;font-weight:bold;padding:8px 18px;text-decoration:none;border-radius:8px;font-size:13px}
+.clip .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size:12px;line-height:1.8}
+</style></head><body>
+<header>
+<h1>ランダム<span class="pink">切り出し</span>メーカー</h1>
+<span class="sub">動画から短いクリップを5つ</span>
+<span class="spacer"></span>
+<a href="./">← ホムペ</a>
+<a href="https://x.com/intent/tweet?text=%E3%83%A9%E3%83%B3%E3%83%80%E3%83%A0%E5%88%87%E3%82%8A%E5%87%BA%E3%81%97%E3%83%A1%E3%83%BC%E3%82%AB%E3%83%BC%E2%99%AA%20%E5%8B%95%E7%94%BB%E3%81%8B%E3%82%891.5%E7%A7%92%E3%82%AF%E3%83%AA%E3%83%83%E3%83%97%E3%82%925%E3%81%A4%E5%88%87%E3%82%8A%E5%87%BA%E3%81%9B%E3%81%BE%E3%81%99%E2%98%86&amp;url=https%3A%2F%2Fkariyamiyu.pages.dev%2Fclip" target="_blank" rel="noopener" aria-label="Xでシェアする" style="display:inline-flex;align-items:center;gap:7px;background:#000;color:#fff;text-decoration:none;font-weight:bold;font-size:13px;line-height:1;padding:9px 16px;border:1px solid #333;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.45)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;fill:#fff"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2zm-1.1 18h1.7L7.1 3.9H5.3L17.8 20z"/></svg>ポストする</a>
+</header>
+<main>
+<section class="card">
+<h2><span class="num">1</span>動画を選ぶ</h2>
+<div id="stage">
+<div id="dropmsg">動画を選ぶと、ここにプレビューが出ます<br><span class="small">ドラッグ＆ドロップもOK</span></div>
+<video id="vid" controls playsinline webkit-playsinline preload="auto"></video>
+</div>
+<p id="fname">まだ選ばれていません</p>
+<div class="btnrow"><button type="button" id="pick" class="big">動画を選ぶ</button></div>
+<input type="file" id="file" accept="video/*" hidden>
+<p class="small">動画ファイルは端末の中だけで処理され、どこにも送られません。</p>
+</section>
+
+<section class="card">
+<h2><span class="num">2</span>ランダムに切り出す</h2>
+<div class="setrow">
+<label>1つの長さ <input type="number" id="seclen" min="0.5" max="10" step="0.5" value="1.5"> 秒</label>
+<label>個数 <input type="number" id="count" min="1" max="10" step="1" value="5"> 個</label>
+<label><input type="checkbox" id="mute" checked> 音を出さずに切り出す</label>
+</div>
+<p class="small">動画全体を個数ぶんに分けて、それぞれの中からランダムな場所を切り出します。再生しながら録るので、切り出す合計の長さぶん時間がかかります。</p>
+<div class="btnrow"><button type="button" id="go" class="big" disabled>ランダムに切り出す</button>
+<button type="button" id="cancel" style="display:none">やめる</button></div>
+<div id="progwrap">
+<p class="center"><span class="blink">●</span> <span id="progtext">切り出し中…</span></p>
+<div id="progbar"><div id="progfill"></div></div>
+</div>
+<p class="small" id="note"></p>
+</section>
+
+<section class="card" id="rescard" style="display:none">
+<h2><span class="num">3</span>できたクリップ</h2>
+<div id="results"></div>
+<p class="small">保存ボタンで1つずつダウンロードできます。iPhoneの方は「共有する」→「ビデオを保存」で写真アプリに入れられます（出る場合）。気に入らなければ、もう一度切り出すと別の場所になります。</p>
+</section>
+</main>
+<footer>刈谷みゆのホムペ ／ ランダム切り出しメーカー<br>
+ここのツールは、どなたでも自由に使ってね♪ 作ったものはSNSなどに載せてもOKです☆ よかったら「刈谷みゆのホムペ」も一緒に紹介してくれると嬉しいな♡</footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const vid=$("vid");
+let hasFile=false,duration=0,baseName="miyu-clip",objUrl=null;
+let working=false,cancelled=false;
+let actx=null,monGain=null,recDest=null;
+let clipUrls=[];
+
+function fmt(s){s=Math.max(0,s);const m=Math.floor(s/60),ss=s-m*60;return m+":"+ss.toFixed(1).padStart(4,"0");}
+function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
+function note(t){$("note").textContent=t||"";}
+
+/* ---------- 音声グラフ（録音用＋モニター用） ---------- */
+function ensureAudio(){
+  if(actx){if(actx.state==="suspended")actx.resume();return true;}
+  try{
+    actx=new (window.AudioContext||window.webkitAudioContext)();
+    const src=actx.createMediaElementSource(vid);
+    recDest=actx.createMediaStreamDestination();
+    monGain=actx.createGain();
+    monGain.gain.value=$("mute").checked?0:1;
+    src.connect(recDest);
+    src.connect(monGain);
+    monGain.connect(actx.destination);
+    vid.volume=1;
+  }catch(e){actx=null;recDest=null;}
+  if(actx&&actx.state==="suspended")actx.resume();
+  return !!actx;
+}
+$("mute").addEventListener("change",()=>{
+  if(monGain)monGain.gain.value=$("mute").checked?0:1;
+});
+
+/* ---------- ファイル読み込み ---------- */
+function loadFile(f){
+  if(!f)return;
+  if(objUrl)URL.revokeObjectURL(objUrl);
+  objUrl=URL.createObjectURL(f);
+  baseName=(f.name.replace(/\.[^.]+$/,"")||"miyu-clip").replace(/[\\/:*?"<>|]/g,"_");
+  hasFile=false;duration=0;
+  $("go").disabled=true;
+  vid.src=objUrl;
+  vid.style.display="block";
+  $("dropmsg").style.display="none";
+  $("fname").textContent=f.name+"（読み込み中…）";
+  note("");
+}
+$("pick").addEventListener("click",()=>$("file").click());
+$("file").addEventListener("change",e=>{loadFile(e.target.files[0]);e.target.value="";});
+["dragover","dragleave","drop"].forEach(ev=>{
+  document.addEventListener(ev,e=>{e.preventDefault();});
+});
+document.addEventListener("drop",e=>{
+  const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+  if(f)loadFile(f);
+});
+vid.addEventListener("loadedmetadata",()=>{
+  duration=vid.duration;
+  if(!isFinite(duration)||duration<=0){
+    $("fname").textContent="この動画の長さが読み取れませんでした。別のファイルで試してみてください。";
+    return;
+  }
+  hasFile=true;
+  $("fname").textContent=baseName+"　長さ "+fmt(duration)+"　"+vid.videoWidth+"×"+vid.videoHeight;
+  $("go").disabled=false;
+});
+vid.addEventListener("error",()=>{
+  if(hasFile||!objUrl)return;
+  $("fname").textContent="この動画はブラウザで再生できない形式かもしれません。mp4などで試してみてください。";
+});
+
+/* ---------- ランダムな開始位置 ---------- */
+function pickStarts(len,count){
+  const starts=[];
+  const usable=duration-len;
+  if(usable<=0)return [0];
+  const seg=duration/count;
+  if(seg>=len){
+    for(let i=0;i<count;i++){
+      const lo=i*seg,hi=Math.min((i+1)*seg-len,usable);
+      starts.push(lo+Math.random()*Math.max(0,hi-lo));
+    }
+  }else{
+    for(let i=0;i<count;i++)starts.push(Math.random()*usable);
+    starts.sort((a,b)=>a-b);
+  }
+  return starts;
+}
+
+function pickMime(){
+  const list=["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"];
+  for(const m of list){
+    try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;}catch(e){}
+  }
+  return "";
+}
+function seekTo(t){
+  return new Promise(resolve=>{
+    let done=false;
+    const finish=()=>{if(!done){done=true;vid.removeEventListener("seeked",finish);resolve();}};
+    vid.addEventListener("seeked",finish);
+    try{vid.currentTime=t;}catch(e){finish();}
+    setTimeout(finish,3000);
+  });
+}
+
+/* ---------- 1クリップ録画 ---------- */
+function recordClip(start,len,cv,ctx2d,mime){
+  return new Promise(async(resolve,reject)=>{
+    try{
+      await seekTo(start);
+      if(cancelled)return resolve(null);
+      const stream=cv.captureStream(30);
+      if(recDest){
+        recDest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+      }
+      const opts={videoBitsPerSecond:8000000};
+      if(mime)opts.mimeType=mime;
+      const rec=new MediaRecorder(stream,opts);
+      const chunks=[];
+      rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+      let raf=0,stopped=false;
+      const draw=()=>{
+        ctx2d.drawImage(vid,0,0,cv.width,cv.height);
+        if(!stopped)raf=requestAnimationFrame(draw);
+      };
+      const stop=()=>{
+        if(stopped)return;
+        stopped=true;
+        cancelAnimationFrame(raf);
+        try{vid.pause();}catch(e){}
+        try{if(rec.state!=="inactive")rec.stop();}catch(e){}
+      };
+      rec.onstop=()=>{
+        const type=rec.mimeType||mime||"video/webm";
+        resolve({blob:new Blob(chunks,{type}),type});
+      };
+      rec.onerror=()=>{stop();reject(new Error("録画に失敗しました"));};
+      draw();
+      rec.start(200);
+      await vid.play();
+      const t0=performance.now();
+      const watch=()=>{
+        if(stopped)return;
+        if(cancelled||vid.currentTime>=start+len-0.02||vid.ended||performance.now()-t0>(len+2.5)*1000){
+          stop();return;
+        }
+        requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    }catch(e){reject(e);}
+  });
+}
+
+/* ---------- 結果表示 ---------- */
+function addResult(i,start,len,blob,type){
+  const ext=type.indexOf("mp4")>=0?"mp4":"webm";
+  const mm=String(Math.floor(start/60)).padStart(2,"0");
+  const ss=String(Math.floor(start%60)).padStart(2,"0");
+  const name=baseName+"-clip"+(i+1)+"-"+mm+"m"+ss+"s."+ext;
+  const url=URL.createObjectURL(blob);
+  clipUrls.push(url);
+  const file=new File([blob],name,{type});
+  const div=document.createElement("div");
+  div.className="clip";
+  const v=document.createElement("video");
+  v.src=url;v.controls=true;v.playsInline=true;v.preload="metadata";
+  const meta=document.createElement("p");
+  meta.className="meta";
+  meta.textContent=(i+1)+"つ目　"+fmt(start)+" から "+len+"秒";
+  const row=document.createElement("div");
+  row.className="row2";
+  const a=document.createElement("a");
+  a.className="dl";a.href=url;a.download=name;a.textContent="↓ 保存する";
+  row.appendChild(a);
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    const b=document.createElement("button");
+    b.type="button";b.textContent="共有する";
+    b.addEventListener("click",()=>{
+      navigator.share({files:[file]}).catch(()=>{});
+    });
+    row.appendChild(b);
+  }
+  div.appendChild(v);div.appendChild(meta);div.appendChild(row);
+  $("results").appendChild(div);
+  $("rescard").style.display="block";
+}
+
+/* ---------- 実行 ---------- */
+$("cancel").addEventListener("click",()=>{cancelled=true;});
+$("go").addEventListener("click",async()=>{
+  if(working||!hasFile)return;
+  const len=clamp(parseFloat($("seclen").value)||1.5,0.5,10);
+  const count=Math.round(clamp(parseFloat($("count").value)||5,1,10));
+  $("seclen").value=len;$("count").value=count;
+  if(!(window.MediaRecorder&&document.createElement("canvas").captureStream)){
+    note("このブラウザは動画の書き出しに対応していないようです。ChromeやSafariの新しいバージョンで試してみてください。");
+    return;
+  }
+  if(duration<len){
+    note("動画の長さ（"+fmt(duration)+"）が、切り出す長さ（"+len+"秒）より短いです。長さを短くしてみてください。");
+    return;
+  }
+  ensureAudio();
+  if(monGain)monGain.gain.value=$("mute").checked?0:1;
+  working=true;cancelled=false;
+  $("go").disabled=true;$("pick").disabled=true;
+  $("cancel").style.display="inline-block";
+  $("progwrap").style.display="block";
+  clipUrls.forEach(u=>URL.revokeObjectURL(u));clipUrls=[];
+  $("results").innerHTML="";
+  $("rescard").style.display="none";
+  note("");
+  /* 出力サイズ：元の縦横比のまま、長辺1280まで・偶数にそろえる */
+  const scale=Math.min(1,1280/Math.max(vid.videoWidth,vid.videoHeight));
+  const cv=document.createElement("canvas");
+  cv.width=Math.max(2,Math.round(vid.videoWidth*scale/2)*2);
+  cv.height=Math.max(2,Math.round(vid.videoHeight*scale/2)*2);
+  const ctx2d=cv.getContext("2d");
+  const mime=pickMime();
+  const starts=pickStarts(len,count);
+  let made=0;
+  try{
+    for(let i=0;i<starts.length;i++){
+      if(cancelled)break;
+      $("progtext").textContent="切り出し中… "+(i+1)+" / "+starts.length+"（"+fmt(starts[i])+" から）";
+      $("progfill").style.width=Math.round(i/starts.length*100)+"%";
+      const r=await recordClip(starts[i],len,cv,ctx2d,mime);
+      if(!r||cancelled)break;
+      addResult(i,starts[i],len,r.blob,r.type);
+      made++;
+      $("progfill").style.width=Math.round((i+1)/starts.length*100)+"%";
+    }
+    if(cancelled)note("やめました。できたぶん（"+made+"個）は下にあります。");
+    else note(made+"個できました。下の保存ボタンからダウンロードできます。");
+  }catch(e){
+    note("切り出しに失敗しました（"+(e&&e.message?e.message:e)+"）。別の動画やブラウザで試してみてください。");
+  }
+  try{vid.pause();}catch(e){}
+  working=false;
+  $("go").disabled=false;$("pick").disabled=false;
+  $("cancel").style.display="none";
+  $("progwrap").style.display="none";
+});
+</script>
+</body></html>
