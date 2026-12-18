@@ -60,7 +60,7 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <div class="slot" id="slot-top"></div>
 <div class="slot" id="slot-mid"></div>
 <div class="slot" id="slot-bot"></div>
-<p class="small">真ん中は必須です。上・下を空けておくと、真ん中の動画をぼかしたものが背景になります。上下の動画が真ん中より短い場合はループします。ファイルは端末の中だけで処理され、どこにも送られません。</p>
+<p class="small">真ん中は必須です。真ん中は開始と終わり（空欄なら最後まで）を指定でき、プレビュー再生でも音が鳴ります。上・下を空けておくと、真ん中の動画をぼかしたものが背景になります。上下の動画が真ん中より短い場合はループします。ファイルは端末の中だけで処理され、どこにも送られません。</p>
 </div>
 <div>
 <canvas id="cv" width="1080" height="1920"></canvas>
@@ -94,7 +94,7 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 </select></label>
 <label><input type="checkbox" id="loopPrev" checked> プレビューをループ</label>
 </div>
-<p class="small">書き出しの長さは、真ん中の動画（開始位置から最後まで）に合わせます。音源ファイルが短い場合はループします。</p>
+<p class="small">書き出しの長さは、真ん中の動画の開始から終わりまでに合わせます。プレビューの音も、ここで選んだ音声・音量で鳴ります。音源ファイルが短い場合はループします。</p>
 </section>
 
 <section class="card">
@@ -103,7 +103,7 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <button type="button" id="go" class="big" disabled>縦動画に合体して書き出す</button>
 <button type="button" id="cancel" style="display:none">やめる</button>
 </div>
-<p class="small">1080×1920で、再生しながら録るので真ん中の動画の長さぶん時間がかかります。</p>
+<p class="small">1080×1920で、再生しながら録るので真ん中の切り取り範囲の長さぶん時間がかかります。</p>
 <div id="progwrap">
 <p class="center"><span class="blink">●</span> <span id="progtext">書き出し中…</span></p>
 <div id="progbar"><div id="progfill"></div></div>
@@ -130,22 +130,39 @@ const blurCtx=blurCv.getContext("2d");
 const slots={};
 function makeSlot(key,label,required){
   const el=document.createElement("video");
-  el.playsInline=true;el.setAttribute("playsinline","");el.preload="auto";el.muted=true;el.crossOrigin="anonymous";
+  el.playsInline=true;el.setAttribute("playsinline","");el.preload="auto";el.muted=(key!=="mid");el.crossOrigin="anonymous";
   const box=$("slot-"+key);
   box.innerHTML="<h3>"+label+(required?"（必須）":"（空ならブラー背景）")+"</h3>"+
     '<p class="fname">まだ選ばれていません</p>'+
     '<div class="btnrow"><button type="button" class="pick">動画を選ぶ</button>'+
     (required?"":'<button type="button" class="clear" disabled>空にする</button>')+
-    '<label class="small">開始 <input type="number" class="off" min="0" step="0.5" value="0"> 秒から</label></div>'+
+    '<label class="small">開始 <input type="number" class="off" min="0" step="0.5" value="0"> 秒から</label>'+
+    (key==="mid"?'<label class="small">終わり <input type="number" class="end" min="0" step="0.5" placeholder="最後"> 秒まで</label>':"")+
+    '</div>'+
+    (key==="mid"?'<div class="btnrow"><button type="button" class="setstart">今の位置を開始に</button><button type="button" class="setend">今の位置を終わりに</button><button type="button" class="clearend">終わりを最後に戻す</button></div><p class="small rangeinfo"></p>':"")+
     '<input type="file" accept="video/*" hidden>';
   const s={key,el,url:null,name:"",ready:false,
     fname:box.querySelector(".fname"),file:box.querySelector("input[type=file]"),
-    off:box.querySelector(".off"),clear:box.querySelector(".clear")};
+    off:box.querySelector(".off"),end:box.querySelector(".end"),clear:box.querySelector(".clear"),
+    rangeinfo:box.querySelector(".rangeinfo")};
   box.querySelector(".pick").addEventListener("click",()=>s.file.click());
   s.file.addEventListener("change",()=>{if(s.file.files[0])loadSlot(s,s.file.files[0]);s.file.value="";});
   if(s.clear)s.clear.addEventListener("click",()=>clearSlot(s));
-  s.off.addEventListener("change",()=>{seekSlot(s,midTime());});
-  el.addEventListener("loadedmetadata",()=>{s.ready=true;updateUI();});
+  s.off.addEventListener("change",()=>{
+    if(key==="mid"){clampRange();seekSlot(s,0);for(const k of["top","bot"])seekSlot(slots[k],0);updateUI();}
+    else seekSlot(s,midTime());
+  });
+  if(s.end)s.end.addEventListener("change",()=>{clampRange();updateUI();});
+  const setStart=box.querySelector(".setstart"),setEnd=box.querySelector(".setend"),clearEnd=box.querySelector(".clearend");
+  if(setStart)setStart.addEventListener("click",()=>{if(s.ready){s.off.value=(Math.round(s.el.currentTime*10)/10);clampRange();updateUI();}});
+  if(setEnd)setEnd.addEventListener("click",()=>{if(s.ready){s.end.value=(Math.round(s.el.currentTime*10)/10);clampRange();updateUI();}});
+  if(clearEnd)clearEnd.addEventListener("click",()=>{s.end.value="";updateUI();});
+  el.addEventListener("loadedmetadata",()=>{
+    s.ready=true;
+    if(isFinite(el.duration)){s.off.max=el.duration;if(s.end)s.end.max=el.duration;}
+    if(key==="mid")clampRange();
+    updateUI();
+  });
   el.addEventListener("ended",()=>{
     if(exporting&&key==="mid"){finishExport();return;}
     if(key!=="mid"&&playing){el.currentTime=offsetOf(s);el.play().catch(()=>{});}
@@ -170,7 +187,22 @@ let actx=null,midGain=null,fileGain=null,recDest=null,monGain=null;
 let resultUrl=null;
 
 function offsetOf(s){return Math.max(0,parseFloat(s.off.value)||0);}
-function midDur(){return mid.ready&&isFinite(mid.el.duration)?Math.max(0,mid.el.duration-offsetOf(mid)):0;}
+function endOf(s){
+  if(!s.ready||!isFinite(s.el.duration))return 0;
+  const v=s.end?parseFloat(s.end.value):NaN;
+  return isFinite(v)?Math.min(Math.max(0,v),s.el.duration):s.el.duration;
+}
+function clampRange(){
+  if(!mid.ready||!isFinite(mid.el.duration))return;
+  let st=offsetOf(mid);
+  if(st>=mid.el.duration){st=Math.max(0,mid.el.duration-0.1);mid.off.value=Math.round(st*10)/10;}
+  if(mid.end&&mid.end.value!==""){
+    let en=parseFloat(mid.end.value);
+    if(!isFinite(en)||en<=st){en=Math.min(mid.el.duration,st+0.1);mid.end.value=Math.round(en*10)/10;}
+    else if(en>mid.el.duration){mid.end.value=Math.round(mid.el.duration*10)/10;}
+  }
+}
+function midDur(){return mid.ready&&isFinite(mid.el.duration)?Math.max(0,endOf(mid)-offsetOf(mid)):0;}
 function midTime(){return mid.ready?Math.max(0,mid.el.currentTime-offsetOf(mid)):0;}
 function fmt(s){s=Math.max(0,s||0);const m=Math.floor(s/60),ss=s-m*60;return m+":"+ss.toFixed(1).padStart(4,"0");}
 function note(t){$("note").textContent=t||"";}
@@ -206,6 +238,9 @@ $("vol").addEventListener("input",()=>{$("volVal").textContent=$("vol").value+"%
 function audioMode(){return document.querySelector('input[name=audio]:checked').value;}
 
 function ensureAudio(){
+  /* 真ん中・音源は muted だと Web Audio 経由でも無音になるブラウザがあるため外す。
+     上・下は muted のまま。音の出し分けは gain で行う。 */
+  mid.el.muted=false;audioEl.muted=false;
   if(actx)return true;
   try{
     actx=new (window.AudioContext||window.webkitAudioContext)();
@@ -222,8 +257,14 @@ function ensureAudio(){
   }catch(e){return false;}
 }
 function applyVol(){
-  if(!actx)return;
   const v=($("vol").value/100),mode=audioMode();
+  if(!actx){
+    /* Web Audio が使えない場合の保険：要素側の muted/volume で出し分ける */
+    mid.el.muted=(mode!=="mid");mid.el.volume=Math.min(1,v);
+    audioEl.muted=(mode!=="file");audioEl.volume=Math.min(1,v);
+    return;
+  }
+  mid.el.muted=false;audioEl.muted=false;
   midGain.gain.value=(mode==="mid")?v:0;
   fileGain.gain.value=(mode==="file")?v:0;
 }
@@ -310,7 +351,12 @@ function draw(){
   ctx.fillStyle="rgba(0,0,0,0.55)";
   ctx.fillRect(0,SLOT-2,W,4);ctx.fillRect(0,SLOT*2-2,W,4);
   const d=midDur(),t=midTime();
-  $("time").textContent=fmt(t)+" / "+fmt(d);
+  if(playing&&d>0&&t>=d-0.03){
+    if(exporting){finishExport();}
+    else if($("loopPrev").checked){startAll(0);}
+    else{pauseAll();seekSlot(mid,Math.max(0,d-0.05));}
+  }
+  $("time").textContent=fmt(Math.min(t,d))+" / "+fmt(d);
   if(document.activeElement!==$("seek")&&d>0)$("seek").value=Math.round(1000*t/d);
   if(exporting&&d>0){
     $("progfill").style.width=Math.min(100,100*t/d)+"%";
@@ -321,6 +367,11 @@ function draw(){
 requestAnimationFrame(draw);
 
 function updateUI(){
+  if(mid.rangeinfo){
+    mid.rangeinfo.textContent=mid.ready&&isFinite(mid.el.duration)
+      ?"動画の長さ "+fmt(mid.el.duration)+" ／ 切り取り "+fmt(offsetOf(mid))+" 〜 "+fmt(endOf(mid))+"（"+fmt(midDur())+"）"
+      :"";
+  }
   const ok=mid.ready&&midDur()>0;
   $("play").disabled=!ok||exporting;
   $("play").textContent=playing?"⏸ 一時停止":"▶ 再生";
