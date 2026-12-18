@@ -27,6 +27,8 @@ button.big:disabled{background:#2a2d36;color:#e8e9ee;border-color:#3a3e4a}
 #vid{width:100%;max-height:52vh;display:none;background:#000}
 #dropmsg{color:#9aa0ae;text-align:center;padding:36px 16px;line-height:1.9}
 #fname{color:#9aa0ae;font-size:12px;word-break:break-all;margin:6px 0 0}
+#srcdate{color:#c9a0ff;font-size:12px;margin:2px 0 0;font-variant-numeric:tabular-nums}
+#srcdate:empty{display:none}
 .setrow{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .setrow label{display:flex;align-items:center;gap:8px;color:#c9cdd6}
 input[type=number]{width:72px;font-family:inherit;font-size:15px;padding:6px 8px;border:1px solid #3a3e4a;border-radius:8px;background:#14151a;color:#e8e9ee;text-align:center}
@@ -39,7 +41,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:#ff7eb6}
 #results{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .clip{background:#14151a;border:1px solid #2c2f38;border-radius:10px;padding:10px}
 .clip video{width:100%;border-radius:6px;background:#000;display:block}
-.clip .meta{font-size:12px;color:#9aa0ae;margin:8px 0 6px;font-variant-numeric:tabular-nums}
+.clip .meta{font-size:12px;color:#9aa0ae;margin:8px 0 6px;font-variant-numeric:tabular-nums;white-space:pre-line}
 .clip a.dl{display:inline-block;background:#ff7eb6;color:#1a0d14;font-weight:bold;padding:8px 18px;text-decoration:none;border-radius:8px;font-size:13px}
 .clip .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size:12px;line-height:1.8}
@@ -59,6 +61,7 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <video id="vid" controls playsinline webkit-playsinline preload="auto"></video>
 </div>
 <p id="fname">まだ選ばれていません</p>
+<p id="srcdate"></p>
 <div class="btnrow"><button type="button" id="pick" class="big">動画を選ぶ</button></div>
 <input type="file" id="file" accept="video/*" hidden>
 <p class="small">動画ファイルは端末の中だけで処理され、どこにも送られません。</p>
@@ -71,7 +74,7 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <label>個数 <input type="number" id="count" min="1" max="10" step="1" value="5"> 個</label>
 <label><input type="checkbox" id="mute" checked> 音を出さずに切り出す</label>
 </div>
-<p class="small">動画全体を個数ぶんに分けて、それぞれの中からランダムな場所を切り出します。再生しながら録るので、切り出す合計の長さぶん時間がかかります。</p>
+<p class="small">動画全体を個数ぶんに分けて、それぞれの中からランダムな場所を切り出します。再生しながら録るので、切り出す合計の長さぶん時間がかかります。元動画の作成日時は、切り出したファイルの名前（_src20261218-123045 の形）と、MP4の場合はファイル内部の作成日時にも引き継ぎます。</p>
 <div class="btnrow"><button type="button" id="go" class="big" disabled>ランダムに切り出す</button>
 <button type="button" id="cancel" style="display:none">やめる</button></div>
 <div id="progwrap">
@@ -94,6 +97,7 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 const $=id=>document.getElementById(id);
 const vid=$("vid");
 let hasFile=false,duration=0,baseName="miyu-clip",objUrl=null;
+let srcDate=null,srcDateKind="",loadSeq=0,srcDateReady=Promise.resolve();
 let working=false,cancelled=false;
 let actx=null,monGain=null,recDest=null;
 let clipUrls=[];
@@ -101,6 +105,195 @@ let clipUrls=[];
 function fmt(s){s=Math.max(0,s);const m=Math.floor(s/60),ss=s-m*60;return m+":"+ss.toFixed(1).padStart(4,"0");}
 function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
 function note(t){$("note").textContent=t||"";}
+function pad2(n){return String(n).padStart(2,"0");}
+function fmtDate(d){return d.getFullYear()+"/"+pad2(d.getMonth()+1)+"/"+pad2(d.getDate())+" "+pad2(d.getHours())+":"+pad2(d.getMinutes())+":"+pad2(d.getSeconds());}
+function dateStamp(d){return d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+"-"+pad2(d.getHours())+pad2(d.getMinutes())+pad2(d.getSeconds());}
+
+/* ---------- 元動画の作成日時（MP4/MOV内部 → ファイル更新日時の順） ---------- */
+const MP4_EPOCH=2082844800; /* 1904-01-01 から 1970-01-01 までの秒数 */
+function validDate(d){
+  return (d&&isFinite(d.getTime())&&d.getFullYear()>=1990&&d.getFullYear()<=2100)?d:null;
+}
+function boxType(dv,off){
+  let s="";for(let i=0;i<4;i++)s+=String.fromCharCode(dv.getUint8(off+i));return s;
+}
+async function readBoxHeader(file,off,end){
+  if(off+8>end)return null;
+  const buf=await file.slice(off,Math.min(off+16,end)).arrayBuffer();
+  if(buf.byteLength<8)return null;
+  const dv=new DataView(buf);
+  let size=dv.getUint32(0),header=8;
+  const type=boxType(dv,4);
+  if(size===1){
+    if(buf.byteLength<16)return null;
+    size=Number(dv.getBigUint64(8));header=16;
+  }else if(size===0){
+    size=end-off;
+  }
+  if(size<header)return null;
+  if(off+size>end)size=end-off;
+  return {type:type,start:off,size:size,header:header,payload:off+header,end:off+size};
+}
+async function readDateBox(file,box){
+  const buf=await file.slice(box.payload,Math.min(box.payload+20,box.end)).arrayBuffer();
+  if(buf.byteLength<8)return null;
+  const dv=new DataView(buf);
+  let sec=0;
+  if(dv.getUint8(0)===1){
+    if(buf.byteLength<12)return null;
+    sec=Number(dv.getBigUint64(4));
+  }else{
+    sec=dv.getUint32(4);
+  }
+  if(!sec)return null;
+  return validDate(new Date((sec-MP4_EPOCH)*1000));
+}
+async function readBoxBytes(file,box,cap){
+  const n=Math.min(box.end-box.payload,cap);
+  if(n<=0)return new Uint8Array(0);
+  return new Uint8Array(await file.slice(box.payload,box.payload+n).arrayBuffer());
+}
+function decodeText(bytes){
+  try{return new TextDecoder("utf-8").decode(bytes);}catch(e){
+    let s="";for(let i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);return s;
+  }
+}
+function parseKeys(bytes){
+  const names=[];
+  if(bytes.length<8)return names;
+  const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const count=dv.getUint32(4);
+  let off=8;
+  for(let i=0;i<count&&off+8<=bytes.length;i++){
+    const size=dv.getUint32(off);
+    if(size<8||off+size>bytes.length)break;
+    names.push(decodeText(bytes.subarray(off+8,off+size)));
+    off+=size;
+  }
+  return names;
+}
+function parseIlst(bytes,out){
+  if(bytes.length<8)return;
+  const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let off=0;
+  while(off+8<=bytes.length){
+    const size=dv.getUint32(off);
+    if(size<8||off+size>bytes.length)break;
+    const itemEnd=off+size;
+    const index=dv.getUint32(off+4);
+    const typeName=boxType(dv,off+4);
+    let inner=off+8;
+    while(inner+8<=itemEnd){
+      const isize=dv.getUint32(inner);
+      if(isize<8||inner+isize>itemEnd)break;
+      if(boxType(dv,inner+4)==="data"&&isize>16){
+        const value=decodeText(bytes.subarray(inner+16,inner+isize)).replace(/\0+$/,"").trim();
+        if(value){
+          out[typeName]=value;
+          if(index>=1&&index<=1000)out["#"+index]=value;
+        }
+      }
+      inner+=isize;
+    }
+    off+=size;
+  }
+}
+async function scanMp4(file,start,end,depth,found){
+  let off=start;
+  while(off+8<=end){
+    const box=await readBoxHeader(file,off,end);
+    if(!box)break;
+    const t=box.type;
+    if(t==="mvhd"&&!found.mvhd)found.mvhd=await readDateBox(file,box);
+    else if((t==="tkhd"||t==="mdhd")&&!found.track)found.track=await readDateBox(file,box);
+    else if(t==="keys")found.keys=parseKeys(await readBoxBytes(file,box,65536));
+    else if(t==="ilst")parseIlst(await readBoxBytes(file,box,262144),found.meta);
+    else if(t==="\xa9day"){
+      const v=decodeText(await readBoxBytes(file,box,256)).replace(/\0+$/,"").trim();
+      if(v)found.meta["\xa9day"]=v;
+    }
+    else if(depth<6&&["moov","trak","mdia","udta"].indexOf(t)>=0)
+      await scanMp4(file,box.payload,box.end,depth+1,found);
+    else if(depth<6&&t==="meta")
+      await scanMp4(file,box.payload+4,box.end,depth+1,found);
+    off=box.end;
+  }
+}
+function parseMetaDate(s){
+  if(!s)return null;
+  const norm=s.trim().replace(" ","T").replace(/([+-]\d{2})(\d{2})$/,"$1:$2");
+  return validDate(new Date(norm));
+}
+async function readMp4CreationDate(file){
+  if(!file||file.size<16)return null;
+  const found={mvhd:null,track:null,keys:null,meta:{}};
+  await scanMp4(file,0,file.size,0,found);
+  if(found.keys){
+    for(const k in found.meta){
+      if(k.charAt(0)==="#"){
+        const name=found.keys[parseInt(k.slice(1),10)-1];
+        if(name)found.meta[name]=found.meta[k];
+      }
+    }
+  }
+  const qt=parseMetaDate(found.meta["com.apple.quicktime.creationdate"])||
+           parseMetaDate(found.meta["\xa9day"]);
+  return qt||found.mvhd||found.track||null;
+}
+async function detectSourceDate(file){
+  const internal=await readMp4CreationDate(file).catch(()=>null);
+  if(internal)return {date:internal,kind:"動画内の作成日時"};
+  if(file.lastModified){
+    const d=validDate(new Date(file.lastModified));
+    if(d)return {date:d,kind:"ファイルの更新日時（動画内に日時がなかったため）"};
+  }
+  return null;
+}
+function updateSrcDate(){
+  $("srcdate").textContent=srcDate
+    ?"元動画の日時："+fmtDate(srcDate)+"（"+srcDateKind+"）→ 切り出したファイルに引き継ぎます"
+    :"";
+}
+/* 切り出したMP4内部の作成日時・更新日時を元動画の日時に書き換える */
+async function inheritDate(blob,type,date){
+  if(!date||type.indexOf("mp4")<0)return blob;
+  try{
+    const buf=await blob.arrayBuffer();
+    const dv=new DataView(buf);
+    const sec=Math.floor(date.getTime()/1000)+MP4_EPOCH;
+    const walk=(start,end,depth)=>{
+      let off=start;
+      while(off+8<=end){
+        let size=dv.getUint32(off),header=8;
+        const t=boxType(dv,off+4);
+        if(size===1){size=Number(dv.getBigUint64(off+8));header=16;}
+        else if(size===0)size=end-off;
+        if(size<header)break;
+        const boxEnd=Math.min(off+size,end),payload=off+header;
+        if(t==="mvhd"||t==="tkhd"||t==="mdhd"){
+          if(payload+12<=boxEnd){
+            if(dv.getUint8(payload)===1&&payload+20<=boxEnd){
+              dv.setBigUint64(payload+4,BigInt(sec));
+              dv.setBigUint64(payload+12,BigInt(sec));
+            }else if(sec>=0&&sec<=4294967295){
+              dv.setUint32(payload+4,sec);
+              dv.setUint32(payload+8,sec);
+            }
+          }
+        }else if(depth<6&&["moov","trak","mdia","udta"].indexOf(t)>=0){
+          walk(payload,boxEnd,depth+1);
+        }else if(depth<6&&t==="meta"){
+          walk(payload+4,boxEnd,depth+1);
+        }
+        off+=size;
+      }
+    };
+    walk(0,buf.byteLength,0);
+    return new Blob([buf],{type:type});
+  }catch(e){
+    return blob;
+  }
+}
 
 /* ---------- 音声グラフ（録音用＋モニター用） ---------- */
 function ensureAudio(){
@@ -130,6 +323,13 @@ function loadFile(f){
   objUrl=URL.createObjectURL(f);
   baseName=(f.name.replace(/\.[^.]+$/,"")||"miyu-clip").replace(/[\\/:*?"<>|]/g,"_");
   hasFile=false;duration=0;
+  srcDate=null;srcDateKind="";updateSrcDate();
+  const seq=++loadSeq;
+  srcDateReady=detectSourceDate(f).then(r=>{
+    if(seq!==loadSeq)return;
+    if(r){srcDate=r.date;srcDateKind=r.kind;}
+    updateSrcDate();
+  }).catch(()=>{});
   $("go").disabled=true;
   vid.src=objUrl;
   vid.style.display="block";
@@ -249,17 +449,19 @@ function addResult(i,start,len,blob,type){
   const ext=type.indexOf("mp4")>=0?"mp4":"webm";
   const mm=String(Math.floor(start/60)).padStart(2,"0");
   const ss=String(Math.floor(start%60)).padStart(2,"0");
-  const name=baseName+"-clip"+(i+1)+"-"+mm+"m"+ss+"s."+ext;
+  const stamp=srcDate?"_src"+dateStamp(srcDate):"";
+  const name=baseName+"-clip"+(i+1)+"-"+mm+"m"+ss+"s"+stamp+"."+ext;
   const url=URL.createObjectURL(blob);
   clipUrls.push(url);
-  const file=new File([blob],name,{type});
+  const file=new File([blob],name,{type:type,lastModified:srcDate?srcDate.getTime():Date.now()});
   const div=document.createElement("div");
   div.className="clip";
   const v=document.createElement("video");
   v.src=url;v.controls=true;v.playsInline=true;v.preload="metadata";
   const meta=document.createElement("p");
   meta.className="meta";
-  meta.textContent=(i+1)+"つ目　"+fmt(start)+" から "+len+"秒";
+  meta.textContent=(i+1)+"つ目　"+fmt(start)+" から "+len+"秒"+
+    (srcDate?"\n元動画の日時 "+fmtDate(srcDate):"");
   const row=document.createElement("div");
   row.className="row2";
   const a=document.createElement("a");
@@ -295,6 +497,7 @@ $("go").addEventListener("click",async()=>{
   }
   ensureAudio();
   if(monGain)monGain.gain.value=$("mute").checked?0:1;
+  await srcDateReady;
   working=true;cancelled=false;
   $("go").disabled=true;$("pick").disabled=true;
   $("cancel").style.display="inline-block";
@@ -319,12 +522,14 @@ $("go").addEventListener("click",async()=>{
       $("progfill").style.width=Math.round(i/starts.length*100)+"%";
       const r=await recordClip(starts[i],len,cv,ctx2d,mime);
       if(!r||cancelled)break;
-      addResult(i,starts[i],len,r.blob,r.type);
+      const out=await inheritDate(r.blob,r.type,srcDate);
+      addResult(i,starts[i],len,out,r.type);
       made++;
       $("progfill").style.width=Math.round((i+1)/starts.length*100)+"%";
     }
     if(cancelled)note("やめました。できたぶん（"+made+"個）は下にあります。");
-    else note(made+"個できました。下の保存ボタンからダウンロードできます。");
+    else note(made+"個できました。下の保存ボタンからダウンロードできます。"+
+      (srcDate?"元動画の日時（"+fmtDate(srcDate)+"）も引き継ぎました。":""));
   }catch(e){
     note("切り出しに失敗しました（"+(e&&e.message?e.message:e)+"）。別の動画やブラウザで試してみてください。");
   }
