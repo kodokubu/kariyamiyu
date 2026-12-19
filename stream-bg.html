@@ -210,9 +210,20 @@
   #help {
     position: absolute; left: 50%; bottom: 4vmin; transform: translateX(-50%);
     display: none; background: rgba(60,40,70,.78); color: #fff;
-    font-size: 2.2vmin; line-height: 1.7; padding: 1.6vmin 3vmin; border-radius: 1.6vmin;
+    font-size: 2.2vmin; line-height: 1.7;
+    padding: 1.6vmin max(60px, 7vmin) 1.6vmin 3vmin; border-radius: 1.6vmin;
     text-align: center; max-width: 92vw;
   }
+  #help-close {
+    position: absolute; top: .8vmin; right: .8vmin;
+    width: max(44px, 5vmin); height: max(44px, 5vmin);
+    border: .3vmin solid rgba(255,255,255,.65); border-radius: 50%;
+    background: rgba(255,255,255,.18); color: #fff;
+    font-family: inherit; font-size: max(22px, 3vmin); line-height: 1;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  #help-close:hover { background: rgba(255,143,184,.55); }
+  #help-close:focus-visible { outline: .45vmin solid #ffd7ea; outline-offset: .3vmin; }
 </style>
 </head>
 <body>
@@ -253,6 +264,7 @@
   <div id="pop-bubble">ぽっぽー♪</div>
 
   <div id="help">
+    <button id="help-close" type="button" aria-label="使い方を閉じる" title="使い方を閉じる">×</button>
 OBSの「ブラウザ」ソースで<br>
     https://kariyamiyu.pages.dev/stream-bg<br>
     を指定してください（幅1920・高さ1080）<br>
@@ -351,7 +363,11 @@ function popBird(ms = 12000) {
   popTimer = setTimeout(() => house.classList.remove("pop"), ms);
 }
 $("cuckoo-house").addEventListener("click", () => popBird(6000));
-addEventListener("keydown", e => { if (e.key.toLowerCase() === "c") popBird(6000); });
+$("help-close").addEventListener("click", () => { $("help").style.display = "none"; });
+addEventListener("keydown", e => {
+  if (e.key.toLowerCase() === "c") popBird(6000);
+  if (e.key === "Escape") $("help").style.display = "none";
+});
 if (params.get("cuckoo") === "1") setTimeout(() => popBird(12000), 600);
 if (params.get("help") === "1") $("help").style.display = "block";
 
