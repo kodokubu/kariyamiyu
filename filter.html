@@ -161,8 +161,8 @@ let actx=null,recDest=null,srcNode=null;
 let objUrl=null,dlUrl=null,dlFile=null;
 const FX_NOTES={
   tv:"走査線・横ブレ・色にじみと、画面が少し湾曲したブラウン管感",
-  cinema:"暖色の階調・細かいグレイン・明るい場所に横フレア",
-  glitch:"地デジの電波が悪いときみたいに、ブロック状に崩れてズレます",
+  cinema:"レトロフィルム風。縦線とゴミがちらついて、周辺が暗く落ちます",
+  glitch:"地デジの電波が悪いときみたいに、たまにブロック状に崩れてズレます",
   photo:"色あせ・グレイン・光漏れのフィルム写真感",
   utsuru:"フラッシュで真ん中が明るく、隅が暗く落ちる感じ",
   garakei:"粗いドットと白っぽい色の、ガラケーカメラ感",
@@ -398,27 +398,42 @@ function drawCRTGlass(s){
   corner(0,0,1,1);corner(W,0,-1,1);corner(0,H,1,-1);corner(W,H,-1,-1);
   ctx.restore();
 }
-/* デジタルグリッチ用のブロック崩し */
-let glitchSeed=0;
+/* デジタルグリッチ用のブロック崩し（軽め・種類多め） */
+const glitchFrozen=document.createElement("canvas");
+let glitchFrozenUntil=0;
 function drawGlitchBlocks(s,t){
   const u=Math.min(W,H)/720;
-  const burst=(Math.sin(t*2.7)+Math.sin(t*7.3+1.7))>1.25; /* たまに大きく崩れる */
-  const n=Math.round((burst?60:30)*s)+6;
+  /* 大きく崩れるのはたまにだけ */
+  const burst=(Math.sin(t*1.9)+Math.sin(t*5.1+1.7))>1.55;
   const cols=["rgba(0,255,170,","rgba(255,0,140,","rgba(60,180,255,","rgba(180,255,60,","rgba(255,220,0,"];
+  /* フリーズしたブロックが数フレーム残る（受信が止まった感じ） */
+  if(frame<glitchFrozenUntil&&glitchFrozen.width===W&&glitchFrozen.height===H){
+    const r=drawGlitchBlocks._fr;
+    if(r)ctx.drawImage(glitchFrozen,r.x,r.y,r.w,r.h,r.x,r.y,r.w,r.h);
+  }else if(Math.random()<0.012*s){
+    if(glitchFrozen.width!==W||glitchFrozen.height!==H){glitchFrozen.width=W;glitchFrozen.height=H;}
+    glitchFrozen.getContext("2d").drawImage(off,0,0);
+    drawGlitchBlocks._fr={
+      x:Math.random()*W*0.7,y:Math.random()*H*0.8,
+      w:(120+Math.random()*320)*u+40,h:(40+Math.random()*140)*u+20
+    };
+    glitchFrozenUntil=frame+8+Math.floor(Math.random()*22);
+  }
+  const n=Math.round((burst?26:11)*s)+3;
   for(let i=0;i<n;i++){
     const bw=(24+Math.random()*220)*u*(0.5+s);
-    const bh=(6+Math.random()*(burst?54:26))*u+3;
+    const bh=(6+Math.random()*(burst?44:20))*u+3;
     const x=Math.random()*(W-bw*0.4),y=Math.random()*H;
-    const dx=(Math.random()-0.5)*(burst?180:70)*u*s;
+    const dx=(Math.random()-0.5)*(burst?130:48)*u*s;
     const r=Math.random();
-    if(r<0.62){
+    if(r<0.34){
       /* ブロックを横にずらして貼る */
       ctx.drawImage(off,x,y,bw,bh,x+dx,y,bw,bh);
-    }else if(r<0.82){
+    }else if(r<0.46){
       /* 色ブロック */
-      ctx.fillStyle=cols[Math.floor(Math.random()*cols.length)]+(0.20+Math.random()*0.4*s).toFixed(3)+")";
+      ctx.fillStyle=cols[Math.floor(Math.random()*cols.length)]+(0.14+Math.random()*0.30*s).toFixed(3)+")";
       ctx.fillRect(x,y,bw,bh);
-    }else{
+    }else if(r<0.56){
       /* 粗いモザイク状に潰す */
       const tiny=drawGlitchBlocks._t||(drawGlitchBlocks._t=document.createElement("canvas"));
       const pw=Math.max(2,Math.round(bw/14)),ph=Math.max(2,Math.round(bh/8));
@@ -427,21 +442,101 @@ function drawGlitchBlocks(s,t){
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.drawImage(tiny,0,0,pw,ph,x+dx*0.4,y,bw,bh);
       ctx.restore();
+    }else if(r<0.66){
+      /* 1行を引き伸ばして下へ流す（スミア） */
+      const sh2=(18+Math.random()*90)*u+8;
+      ctx.drawImage(off,x,y,bw,2,x,y,bw,sh2);
+    }else if(r<0.74){
+      /* 色がずれたブロック（RGBずれ） */
+      ctx.save();
+      ctx.globalAlpha=0.55*s;
+      ctx.globalCompositeOperation="lighter";
+      try{ctx.filter="hue-rotate(120deg) saturate(2.4)";}catch(e){}
+      ctx.drawImage(off,x,y,bw,bh,x+dx*0.5+5*u,y,bw,bh);
+      ctx.restore();
+    }else if(r<0.81){
+      /* 反転したブロック */
+      ctx.save();
+      try{ctx.filter="invert(1) hue-rotate(180deg)";}catch(e){}
+      ctx.globalAlpha=0.75;
+      ctx.drawImage(off,x,y,bw,bh,x+dx*0.3,y,bw,bh);
+      ctx.restore();
+    }else if(r<0.88){
+      /* 黒・白の欠けブロック */
+      ctx.fillStyle=Math.random()<0.6?"rgba(0,0,0,"+(0.35+Math.random()*0.4*s).toFixed(3)+")":"rgba(255,255,255,"+(0.25+Math.random()*0.35*s).toFixed(3)+")";
+      ctx.fillRect(x,y,bw*0.7,bh);
+    }else if(r<0.95){
+      /* 細い横線ノイズ */
+      ctx.fillStyle=cols[Math.floor(Math.random()*cols.length)]+(0.35*s).toFixed(3)+")";
+      ctx.fillRect(0,y,W,1+Math.random()*2);
+    }else{
+      /* 階段状に少しずつずれる */
+      const steps=3+Math.floor(Math.random()*3);
+      for(let k=0;k<steps;k++){
+        ctx.drawImage(off,x,y+k*bh/steps,bw,bh/steps,x+dx*k/steps,y+k*bh/steps,bw,bh/steps);
+      }
     }
   }
-  /* 横帯ごとの大きなズレ（受信不良の段差） */
-  if(Math.random()<(burst?0.85:0.35)*s){
-    const bands=1+Math.floor(Math.random()*(burst?5:2));
+  /* 横帯ごとのズレ（受信不良の段差）は控えめに */
+  if(Math.random()<(burst?0.45:0.16)*s){
+    const bands=1+Math.floor(Math.random()*(burst?3:2));
     for(let i=0;i<bands;i++){
-      const y=Math.random()*H,h=(10+Math.random()*70)*u+4;
-      const dx=(Math.random()-0.5)*(burst?260:110)*u*s;
+      const y=Math.random()*H,h=(10+Math.random()*56)*u+4;
+      const dx=(Math.random()-0.5)*(burst?180:76)*u*s;
       ctx.drawImage(off,0,y,W,h,dx,y,W,h);
-      if(Math.random()<0.4){
-        ctx.fillStyle=cols[Math.floor(Math.random()*cols.length)]+(0.10*s).toFixed(3)+")";
+      if(Math.random()<0.3){
+        ctx.fillStyle=cols[Math.floor(Math.random()*cols.length)]+(0.08*s).toFixed(3)+")";
         ctx.fillRect(0,y,W,h);
       }
     }
   }
+}
+/* レトロフィルムの縦線（スクラッチ）とゴミ */
+const filmScratches=[];
+function drawFilmDamage(s){
+  const u=Math.min(W,H)/720;
+  /* 持続する縦線は少しずつ位置が動き、たまに増減する */
+  if(filmScratches.length===0||Math.random()<0.01){
+    const target=1+Math.floor(Math.random()*3);
+    while(filmScratches.length<target)filmScratches.push({x:Math.random(),w:0.6+Math.random()*1.4,dark:Math.random()<0.55,a:0.16+Math.random()*0.26});
+    filmScratches.length=Math.min(filmScratches.length,target);
+  }
+  ctx.save();
+  for(const sc of filmScratches){
+    sc.x+=(Math.random()-0.5)*0.0016;
+    if(sc.x<0.02||sc.x>0.98)sc.x=0.05+Math.random()*0.9;
+    const flicker=0.55+0.45*Math.sin(frame*0.9+sc.x*40);
+    ctx.fillStyle=sc.dark?"rgba(20,12,6,"+(sc.a*s*flicker).toFixed(3)+")":"rgba(255,244,220,"+(sc.a*s*flicker).toFixed(3)+")";
+    ctx.fillRect(sc.x*W,0,Math.max(1,sc.w*u),H);
+  }
+  /* 一瞬だけ出る短い縦線 */
+  const shorts=Math.round(3*s);
+  for(let i=0;i<shorts;i++){
+    if(Math.random()<0.55)continue;
+    const x=Math.random()*W,y=Math.random()*H*0.7,h=H*(0.15+Math.random()*0.5);
+    ctx.fillStyle=Math.random()<0.5?"rgba(20,12,6,"+(0.20*s).toFixed(3)+")":"rgba(255,244,220,"+(0.20*s).toFixed(3)+")";
+    ctx.fillRect(x,y,Math.max(1,u),h);
+  }
+  /* ゴミ・ほこり：点と短い毛状のものがちらつく */
+  const specks=Math.round(58*s)+8;
+  for(let i=0;i<specks;i++){
+    const x=Math.random()*W,y=Math.random()*H;
+    const dark=Math.random()<0.62;
+    ctx.fillStyle=dark?"rgba(18,10,5,"+(0.16+Math.random()*0.34*s).toFixed(3)+")":"rgba(255,246,226,"+(0.12+Math.random()*0.26*s).toFixed(3)+")";
+    if(Math.random()<0.22){
+      /* 毛・糸くずっぽい短い線 */
+      ctx.strokeStyle=ctx.fillStyle;
+      ctx.lineWidth=Math.max(1,u*0.9);
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(x+(Math.random()-0.5)*16*u,y+(Math.random()-0.5)*16*u,x+(Math.random()-0.5)*26*u,y+(Math.random()-0.5)*26*u);
+      ctx.stroke();
+    }else{
+      const r=(0.8+Math.random()*2.6)*u+0.6;
+      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 function shakeTransform(t,s,amp){
   const dx=(Math.sin(t*1.7)*3.2+Math.sin(t*4.3+1.3)*1.8)*amp*s;
@@ -514,16 +609,24 @@ function render(){
     }
     ctx.globalAlpha=1;
   }else if(fx==="cinema"){
+    /* レトロフィルム風：揺れはなし（手持ちトグルに任せる） */
     ctx.save();
-    ctx.translate(Math.sin(frame*0.11)*0.7*s,Math.cos(frame*0.09)*0.9*s);
-    try{ctx.filter="contrast("+(1+0.05*s).toFixed(3)+") saturate("+(1-0.14*s).toFixed(3)+") brightness("+(1+0.02*s).toFixed(3)+") sepia("+(0.14*s).toFixed(3)+")";}catch(e){}
-    ctx.drawImage(off,-2,-2,W+4,H+4);
+    try{ctx.filter="contrast("+(1+0.07*s).toFixed(3)+") saturate("+(1-0.24*s).toFixed(3)+") brightness("+(1+0.01*s).toFixed(3)+") sepia("+(0.30*s).toFixed(3)+")";}catch(e){}
+    ctx.drawImage(off,0,0);
     ctx.restore();
-    drawGlow(0.20*s,"rgba(255,170,90,0.35)");
+    /* 黒浮きと暖色のかぶり */
+    ctx.fillStyle="rgba(255,226,188,"+(0.07*s).toFixed(3)+")";
+    ctx.fillRect(0,0,W,H);
+    /* 明るさのちらつき */
+    const flick=(Math.random()-0.5)*0.045*s;
+    ctx.fillStyle=flick>0?"rgba(255,240,214,"+flick.toFixed(3)+")":"rgba(10,6,3,"+(-flick).toFixed(3)+")";
+    ctx.fillRect(0,0,W,H);
+    drawGlow(0.16*s,"rgba(255,170,90,0.35)");
     if(frame%6===0)updateBright();
-    drawFlares(s);
-    drawGrain(fineGrain,0.10*s);
-    drawVignette(0.38,0.78,"rgba(12,7,4,"+(0.30*s).toFixed(3)+")");
+    drawFlares(s*0.55);
+    drawGrain(fineGrain,0.14*s);
+    drawFilmDamage(s);
+    drawVignette(0.30,0.74,"rgba(14,8,4,"+(0.52*s).toFixed(3)+")");
   }else if(fx==="glitch"){
     /* 地デジ受信不良：色はほぼそのまま、ブロックと帯で崩れる */
     ctx.save();
@@ -532,11 +635,11 @@ function render(){
     ctx.restore();
     drawGlitchBlocks(s,t);
     /* たまに画面下部が固まったように引き伸ばされる */
-    if(Math.random()<0.16*s){
+    if(Math.random()<0.07*s){
       const y=H*(0.55+Math.random()*0.4);
       ctx.drawImage(off,0,y,W,3,0,y,W,H-y);
     }
-    drawGrain(coarseGrain,0.05*s);
+    drawGrain(coarseGrain,0.03*s);
   }else if(fx==="photo"){
     ctx.save();
     try{ctx.filter="sepia("+(0.28*s).toFixed(3)+") saturate("+(1-0.22*s).toFixed(3)+") contrast("+(1-0.09*s).toFixed(3)+") brightness("+(1+0.04*s).toFixed(3)+")";}catch(e){}
