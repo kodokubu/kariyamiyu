@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幾何学カレイドスコープVJ｜刈谷みゆ</title><meta name="description" content="音楽ファイルを選ぶと、幾何学模様が万華鏡みたいに折り返して音に合わせて踊るVJです。キックで画面が一瞬ズームします。刈谷みゆのホムペ内コンテンツ。"><link rel="canonical" href="https://kariyamiyu.pages.dev/geo-kaleido"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="幾何学カレイドスコープVJ"><meta property="og:description" content="音楽ファイルを選ぶと、幾何学模様が万華鏡みたいに折り返して音に合わせて踊るVJです。キックで画面が一瞬ズームします。刈谷みゆのホムペ内コンテンツ。"><meta property="og:url" content="https://kariyamiyu.pages.dev/geo-kaleido"><meta name="twitter:card" content="summary"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<style>
+  html,body{margin:0;padding:0;background:#050710;height:100%;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",sans-serif;overflow:hidden;color:#eef2ff;}
+  #stage{position:relative;width:100vw;height:100dvh;background:#050710;overflow:hidden;}
+  canvas{display:block;width:100%;height:100%;-webkit-tap-highlight-color:transparent;}
+  #panel{
+    position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;
+    max-width:calc(100vw - 16px);box-sizing:border-box;
+    padding:8px 12px;border-radius:18px;
+    background:rgba(8,10,24,.68);color:#eef2ff;font-size:13px;
+    border:1px solid rgba(255,255,255,.12);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    opacity:1;transition:opacity .6s ease;user-select:none;-webkit-user-select:none;
+  }
+  body.idle #panel{opacity:.12;}
+  body.idle #backlink,body.idle #sharelink{opacity:.12;}
+  #backlink{position:absolute;left:12px;top:12px;z-index:3;padding:8px 12px;border-radius:999px;background:rgba(8,10,24,.68);color:#eef2ff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:opacity .6s ease;-webkit-tap-highlight-color:transparent;}
+  body.idle{cursor:none;}
+  #panel button,#panel label.filebtn,#panel select{
+    appearance:none;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);
+    color:#eef2ff;font-size:13px;line-height:1;padding:0 12px;min-height:38px;border-radius:999px;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+    display:inline-flex;align-items:center;box-sizing:border-box;
+  }
+  #panel select{padding-right:10px;}
+  #panel button:active,#panel label.filebtn:active{background:rgba(255,255,255,.22);}
+  #panel button[aria-pressed="true"]{background:#eef2ff;color:#0b1020;border-color:#eef2ff;}
+  #panel button:disabled{opacity:.4;cursor:default;}
+  #panel .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;flex-basis:100%;}
+  #panel .group{display:flex;align-items:center;gap:4px;}
+  #panel .label{opacity:.75;font-size:12px;letter-spacing:.04em;}
+  #seek{width:min(200px,46vw);min-height:36px;accent-color:#67e8f9;}
+  #gain,#whiteout{width:76px;min-height:36px;accent-color:#67e8f9;}
+  #time{font-variant-numeric:tabular-nums;opacity:.85;min-width:6.2em;text-align:center;font-size:12px;}
+  #fname{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85;font-size:12px;}
+  #hint{
+    position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:2;
+    color:#cffafe;font-size:16px;text-align:center;line-height:1.9;pointer-events:none;
+    text-shadow:0 0 14px rgba(56,189,248,.8),0 1px 2px #000;padding:0 16px;
+  }
+  #hint small{font-size:12px;color:#cbd5e1;}
+  body.dragover #stage{outline:3px dashed #67e8f9;outline-offset:-10px;}
+  #panel button.recording{background:#b91c1c;color:#fff;border-color:#fca5a5;}
+  #panel button.recording .recdot{animation:recblink 1s steps(2,start) infinite;}
+  @keyframes recblink{50%{opacity:.15;}}
+  body.recording #panel{opacity:1;}
+  #recNote{color:#fda4af;font-size:12px;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hint">＊ 幾何学カレイドスコープVJ ＊<br>音楽ファイルを選ぶと、万華鏡のように模様が踊ります<br>デモ音でもすぐに試せます<br>
+  <small>ファイルはこの端末の中だけで再生されます（外部送信なし）<br>iPhoneの方はマナーモード（消音）を解除してね♪</small></div>
+  <a id="backlink" href="./">← ホムペ</a> <a id="sharelink" href="https://x.com/intent/tweet?text=%E5%B9%BE%E4%BD%95%E5%AD%A6%E3%82%AB%E3%83%AC%E3%82%A4%E3%83%89%E3%82%B9%E3%82%B3%E3%83%BC%E3%83%97VJ%E2%99%AA%20%E9%9F%B3%E3%81%AB%E5%90%88%E3%82%8F%E3%81%9B%E3%81%A6%E4%B8%87%E8%8F%AF%E9%8F%A1%E3%81%BF%E3%81%9F%E3%81%84%E3%81%AB%E6%A8%A1%E6%A7%98%E3%81%8C%E8%B8%8A%E3%82%8B%E3%82%88%E2%98%86&amp;url=https%3A%2F%2Fkariyamiyu.pages.dev%2Fgeo-kaleido" target="_blank" rel="noopener" aria-label="Xでシェアする" style="position:absolute;left:112px;top:12px;z-index:3;transition:opacity .6s ease;display:inline-flex;align-items:center;gap:7px;background:#000;color:#fff;text-decoration:none;font-weight:bold;font-size:13px;line-height:1;padding:9px 16px;border:1px solid #333;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.45)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;fill:#fff"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2zm-1.1 18h1.7L7.1 3.9H5.3L17.8 20z"/></svg>ポストする</a>
+  <div id="panel">
+    <div class="row">
+      <label class="filebtn" for="file">♪ ファイルを選ぶ</label>
+      <button id="demoBtn" type="button" title="124BPMのシンセループで試します">♪ デモ音で試す</button>
+      <input id="file" type="file" accept="audio/*" hidden>
+      <span id="fname"></span>
+      <button id="playBtn" type="button" disabled>▶ 再生</button>
+      <span class="group">
+        <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="シーク" disabled>
+        <span id="time">0:00 / 0:00</span>
+      </span>
+      <button id="loopBtn" type="button" aria-pressed="false">ループ</button>
+    </div>
+    <div class="row">
+      <span class="group" role="group" aria-label="モード">
+        <span class="label">配置</span>
+        <button type="button" data-mode="polar" aria-pressed="true">円環</button>
+        <button type="button" data-mode="flat" aria-pressed="false">タイル</button>
+      </span>
+      <span class="group">
+        <label class="label" for="segSel">分割</label>
+        <select id="segSel">
+          <option value="8">8</option>
+          <option value="12" selected>12</option>
+          <option value="16">16</option>
+        </select>
+      </span>
+      <span class="group">
+        <label class="label" for="sideSel">角数</label>
+        <select id="sideSel">
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6" selected>6</option>
+          <option value="8">8</option>
+        </select>
+      </span>
+      <button id="themeBtn" type="button" title="配色と雰囲気を切り替えます（Mキー）">配色: シアン</button>
+      <span class="group">
+        <label class="label" for="gain">感度</label>
+        <input id="gain" type="range" min="50" max="220" value="115" step="1">
+      </span>
+      <span class="group">
+        <label class="label" for="whiteout">発光</label>
+        <input id="whiteout" type="range" min="0" max="100" value="55" step="1">
+      </span>
+      <button id="recBtn" type="button" aria-pressed="false" disabled title="VJ映像と音を録画して保存します（Rキー）">● 録画</button>
+      <span id="recNote" hidden></span>
+      <button id="fsBtn" type="button" title="全画面切り替え（Fキー）">全画面</button>
+    </div>
+  </div>
+</div>
+<audio id="audio" preload="metadata"></audio>
+<script>
+(function(){
+'use strict';
+
+var canvas = document.getElementById('c');
+var ctx = canvas.getContext('2d');
+var srcSize = 1024;
+var srcCanvas = document.createElement('canvas');
+srcCanvas.width = srcSize;
+srcCanvas.height = srcSize;
+var sctx = srcCanvas.getContext('2d');
+sctx.lineCap = 'round';
+sctx.lineJoin = 'round';
+
+var audio = document.getElementById('audio');
+var fileInput = document.getElementById('file');
+var demoBtn = document.getElementById('demoBtn');
+var fname = document.getElementById('fname');
+var playBtn = document.getElementById('playBtn');
+var seek = document.getElementById('seek');
+var timeEl = document.getElementById('time');
+var loopBtn = document.getElementById('loopBtn');
+var hint = document.getElementById('hint');
+var segSel = document.getElementById('segSel');
+var sideSel = document.getElementById('sideSel');
+var themeBtn = document.getElementById('themeBtn');
+var gainEl = document.getElementById('gain');
+var whiteoutEl = document.getElementById('whiteout');
+var recBtn = document.getElementById('recBtn');
+var recNote = document.getElementById('recNote');
+var fsBtn = document.getElementById('fsBtn');
+
+var mode = 'polar';
+var themes = [
+  { name: 'シアン', base: 0.54, swing: 0.12, accent: 0.38, sub: 0.14, sat: 0.82, lineMul: 1.0,  shardFill: 0.28, bg: '#050710' },
+  { name: '夕焼け', base: 0.04, swing: 0.08, accent: 0.78, sub: 0.11, sat: 0.88, lineMul: 1.15, shardFill: 0.34, bg: '#10060a' },
+  { name: '翡翠',   base: 0.42, swing: 0.10, accent: 0.22, sub: 0.58, sat: 0.78, lineMul: 1.0,  shardFill: 0.26, bg: '#040d0a' },
+  { name: '紫電',   base: 0.76, swing: 0.12, accent: 0.16, sub: 0.58, sat: 0.86, lineMul: 1.1,  shardFill: 0.32, bg: '#0a0514' },
+  { name: '銀白',   base: 0.58, swing: 0.04, accent: 0.05, sub: 0.52, sat: 0.12, lineMul: 0.9,  shardFill: 0.20, bg: '#07080d' }
+];
+var themeIdx = 0;
+var hasFile = false;
+var seeking = false;
+var isDemoPlaying = false;
+
+var actx = null, analyser = null, freqData = null, recDest = null, demoTimer = null;
+var recorder = null, recChunks = [], recMime = '', recStartedAt = 0, recTimer = null;
+
+/* 固定シードのビーズパーツ（毎フレームちらつかない） */
+var N_SHARDS = 18;
+var shards = [];
+(function initShards(){
+  var s = 42;
+  function rnd(){ s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }
+  for(var i = 0; i < N_SHARDS; i++){
+    shards.push({
+      r: 0.08 + rnd() * 0.90,
+      a: rnd() * Math.PI * 2,
+      sz: 0.35 + rnd() * 0.65,
+      sp: (rnd() < 0.5 ? -1 : 1) * (0.35 + rnd() * 0.90),
+      kind: i % 3
+    });
+  }
+})();
+
+/* 音声解析の状態 */
+var bandKick = 0, bandBass = 0, bandMid = 0, bandHigh = 0, bandVol = 0, bandAtk = 0;
+var prevVol = 0, punch = 0, phase = 0;
+var kickBase = 0, kickZoom = 0;
+
+function ensureAudio(){
+  if(actx) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = actx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = 0;
+  analyser.minDecibels = -88;
+  analyser.maxDecibels = -14;
+  freqData = new Uint8Array(analyser.frequencyBinCount);
+  var src = actx.createMediaElementSource(audio);
+  src.connect(analyser);
+  analyser.connect(actx.destination);
+  recDest = actx.createMediaStreamDestination();
+  analyser.connect(recDest);
+}
+
+function stopDemo(){
+  if(demoTimer){ clearInterval(demoTimer); demoTimer = null; }
+  isDemoPlaying = false;
+}
+
+/* デモ音：Web Audio API で124BPMの四つ打ちループを生成（軽量・外部ファイル不要） */
+function startDemo(){
+  if(recorder) stopRecording();
+  ensureAudio();
+  if(actx.state === 'suspended') actx.resume();
+  audio.pause();
+  stopDemo();
+  isDemoPlaying = true;
+  hasFile = true;
+  hint.style.display = 'none';
+  fname.textContent = 'デモ音（124BPMシンセループ）';
+  playBtn.disabled = false;
+  seek.disabled = true;
+  timeEl.textContent = 'DEMO LOOP';
+  playBtn.textContent = '⏸ 一時停止';
+  updateRecBtn();
+
+  var bpm = 124;
+  var stepMs = (60 / bpm / 4) * 1000;
+  var step = 0;
+  var notes = [110, 110, 130.81, 146.83, 110, 164.81, 146.83, 130.81,
+               98, 98, 123.47, 146.83, 164.81, 146.83, 123.47, 110];
+
+  function playStep(){
+    if(!isDemoPlaying || !actx) return;
+    var t = actx.currentTime;
+    var s16 = step % 16;
+
+    /* キック（4分音符ごと） */
+    if(s16 % 4 === 0){
+      var osc = actx.createOscillator();
+      var g = actx.createGain();
+      osc.frequency.setValueAtTime(140, t);
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+      g.gain.setValueAtTime(0.85, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(g); g.connect(analyser);
+      osc.start(t); osc.stop(t + 0.26);
+    }
+    /* ハイハット（8分裏・16分アクセント） */
+    if(s16 % 2 === 1 || s16 === 14){
+      var bufSize = Math.floor(actx.sampleRate * 0.045);
+      var buf = actx.createBuffer(1, bufSize, actx.sampleRate);
+      var data = buf.getChannelData(0);
+      for(var i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      var noise = actx.createBufferSource();
+      noise.buffer = buf;
+      var hp = actx.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 7200;
+      var hg = actx.createGain();
+      hg.gain.setValueAtTime(s16 % 4 === 2 ? 0.28 : 0.18, t);
+      hg.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+      noise.connect(hp); hp.connect(hg); hg.connect(analyser);
+      noise.start(t);
+    }
+    /* ベース＆アルペジオ */
+    if(s16 % 2 === 0){
+      var bosc = actx.createOscillator();
+      var bg = actx.createGain();
+      var bf = actx.createBiquadFilter();
+      bosc.type = 'sawtooth';
+      bosc.frequency.setValueAtTime(notes[s16], t);
+      bf.type = 'lowpass';
+      bf.frequency.setValueAtTime(900 + 600 * (s16 % 4 === 0 ? 1 : 0.3), t);
+      bf.frequency.exponentialRampToValueAtTime(220, t + 0.18);
+      bg.gain.setValueAtTime(0.22, t);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + 0.20);
+      bosc.connect(bf); bf.connect(bg); bg.connect(analyser);
+      bosc.start(t); bosc.stop(t + 0.21);
+    }
+    if(s16 % 4 === 2){
+      var sosc = actx.createOscillator();
+      var sg = actx.createGain();
+      sosc.type = 'triangle';
+      sosc.frequency.setValueAtTime(notes[s16] * 4, t);
+      sg.gain.setValueAtTime(0.14, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      sosc.connect(sg); sg.connect(analyser);
+      sosc.start(t); sosc.stop(t + 0.15);
+    }
+    step++;
+  }
+  playStep();
+  demoTimer = setInterval(playStep, stepMs);
+}
+
+demoBtn.addEventListener('click', startDemo);
+
+function loadFile(file){
+  if(!file) return;
+  if(recorder) stopRecording();
+  stopDemo();
+  ensureAudio();
+  if(actx.state === 'suspended') actx.resume();
+  if(audio.src && audio.src.indexOf('blob:') === 0) URL.revokeObjectURL(audio.src);
+  audio.src = URL.createObjectURL(file);
+  fname.textContent = file.name;
+  hasFile = true;
+  hint.style.display = 'none';
+  playBtn.disabled = false;
+  seek.disabled = false;
+  updateRecBtn();
+  audio.play().catch(function(){});
+}
+
+fileInput.addEventListener('change', function(){ loadFile(fileInput.files[0]); });
+['dragenter','dragover'].forEach(function(ev){
+  addEventListener(ev, function(e){ e.preventDefault(); document.body.classList.add('dragover'); });
+});
+['dragleave','drop'].forEach(function(ev){
+  addEventListener(ev, function(e){ e.preventDefault(); document.body.classList.remove('dragover'); });
+});
+addEventListener('drop', function(e){
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if(f) loadFile(f);
+});
+
+playBtn.addEventListener('click', function(){
+  if(!hasFile) return;
+  ensureAudio();
+  if(actx.state === 'suspended') actx.resume();
+  if(audio.src){
+    if(audio.paused) audio.play().catch(function(){});
+    else audio.pause();
+  } else {
+    if(isDemoPlaying){
+      stopDemo();
+      playBtn.textContent = '▶ 再生';
+    } else {
+      startDemo();
+    }
+  }
+});
+audio.addEventListener('play', function(){ playBtn.textContent = '⏸ 一時停止'; });
+audio.addEventListener('pause', function(){ if(!isDemoPlaying) playBtn.textContent = '▶ 再生'; });
+audio.addEventListener('ended', function(){
+  playBtn.textContent = '▶ 再生';
+  if(recorder) stopRecording();
+});
+
+function fmt(s){
+  if(!isFinite(s)) s = 0;
+  s = Math.max(0, Math.floor(s));
+  return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+}
+audio.addEventListener('timeupdate', function(){
+  if(!seeking && audio.duration) seek.value = Math.round(audio.currentTime / audio.duration * 1000);
+  if(!isDemoPlaying) timeEl.textContent = fmt(audio.currentTime) + ' / ' + fmt(audio.duration);
+});
+audio.addEventListener('loadedmetadata', function(){
+  timeEl.textContent = fmt(0) + ' / ' + fmt(audio.duration);
+});
+seek.addEventListener('input', function(){
+  seeking = true;
+  if(audio.duration) timeEl.textContent = fmt(seek.value / 1000 * audio.duration) + ' / ' + fmt(audio.duration);
+});
+seek.addEventListener('change', function(){
+  if(audio.duration) audio.currentTime = seek.value / 1000 * audio.duration;
+  seeking = false;
+});
+loopBtn.addEventListener('click', function(){
+  audio.loop = !audio.loop;
+  loopBtn.setAttribute('aria-pressed', audio.loop ? 'true' : 'false');
+});
+
+/* UIコントロール */
+document.querySelectorAll('[data-mode]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    mode = btn.getAttribute('data-mode');
+    document.querySelectorAll('[data-mode]').forEach(function(b){
+      b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+    });
+  });
+});
+function applyTheme(){
+  var th = themes[themeIdx];
+  themeBtn.textContent = '配色: ' + th.name;
+  document.body.style.background = th.bg;
+  document.getElementById('stage').style.background = th.bg;
+}
+themeBtn.addEventListener('click', function(){
+  themeIdx = (themeIdx + 1) % themes.length;
+  applyTheme();
+});
+fsBtn.addEventListener('click', function(){
+  var el = document.getElementById('stage');
+  if(document.fullscreenElement) document.exitFullscreen();
+  else if(el.requestFullscreen) el.requestFullscreen();
+});
+addEventListener('keydown', function(e){
+  if(e.code === 'Space' && hasFile && !/INPUT|BUTTON|SELECT/.test(document.activeElement.tagName)){
+    e.preventDefault(); playBtn.click();
+  }
+  if(e.key === 'f' || e.key === 'F') fsBtn.click();
+  if(e.key === 'm' || e.key === 'M') themeBtn.click();
+  if(e.key === 'r' || e.key === 'R') recBtn.click();
+});
+
+/* --- 録画（MediaRecorder） --- */
+function recSupported(){ return !!(window.MediaRecorder && canvas.captureStream); }
+function updateRecBtn(){ recBtn.disabled = !hasFile || !recSupported(); }
+if(!recSupported()){
+  recNote.textContent = 'このブラウザは録画に対応していません';
+  recNote.hidden = false;
+}
+function pickRecMime(){
+  var list = ['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2',
+              'video/mp4;codecs=avc1','video/mp4',
+              'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  for(var i = 0; i < list.length; i++){
+    if(MediaRecorder.isTypeSupported(list[i])) return list[i];
+  }
+  return '';
+}
+function startRecording(){
+  if(!hasFile || recorder || !recSupported()) return;
+  ensureAudio();
+  if(actx.state === 'suspended') actx.resume();
+  try{
+    var stream = canvas.captureStream(60);
+    recDest.stream.getAudioTracks().forEach(function(t){ stream.addTrack(t); });
+    recMime = pickRecMime();
+    var opts = { videoBitsPerSecond: 10000000, audioBitsPerSecond: 192000 };
+    if(recMime) opts.mimeType = recMime;
+    recorder = new MediaRecorder(stream, opts);
+    if(recorder.mimeType) recMime = recorder.mimeType;
+  }catch(e){
+    recorder = null;
+    recNote.textContent = '録画を開始できませんでした';
+    recNote.hidden = false;
+    return;
+  }
+  recNote.hidden = true;
+  recChunks = [];
+  recorder.ondataavailable = function(e){ if(e.data && e.data.size) recChunks.push(e.data); };
+  recorder.onstop = saveRecording;
+  recorder.start(1000);
+  recStartedAt = Date.now();
+  document.body.classList.add('recording');
+  recBtn.classList.add('recording');
+  recBtn.setAttribute('aria-pressed', 'true');
+  updateRecLabel();
+  recTimer = setInterval(updateRecLabel, 500);
+  poke();
+  if(audio.src && audio.paused){
+    if(audio.ended) audio.currentTime = 0;
+    audio.play().catch(function(){});
+  }
+}
+function updateRecLabel(){
+  var sec = Math.max(0, Math.floor((Date.now() - recStartedAt) / 1000));
+  recBtn.innerHTML = '<span class="recdot">●</span> 停止 ' + fmt(sec);
+}
+function stopRecording(){
+  if(!recorder) return;
+  var r = recorder; recorder = null;
+  clearInterval(recTimer); recTimer = null;
+  document.body.classList.remove('recording');
+  recBtn.classList.remove('recording');
+  recBtn.setAttribute('aria-pressed', 'false');
+  recBtn.textContent = '● 録画';
+  try{ r.stop(); }catch(e){ saveRecording(); }
+}
+function saveRecording(){
+  if(!recChunks.length) return;
+  var type = recMime || 'video/webm';
+  var blob = new Blob(recChunks, { type: type });
+  recChunks = [];
+  var ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+  var d = new Date(), pad = function(n){ return ('0' + n).slice(-2); };
+  var name = 'geo-kaleido-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' +
+             pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.' + ext;
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 10000);
+}
+recBtn.addEventListener('click', function(){
+  if(recorder) stopRecording(); else startRecording();
+});
+
+/* アイドル時にパネルを薄く */
+var idleTimer = null;
+function poke(){
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(function(){ document.body.classList.add('idle'); }, 3000);
+}
+['pointermove','pointerdown','touchstart','keydown'].forEach(function(ev){
+  addEventListener(ev, poke, { passive: true });
+});
+poke();
+
+function resize(){
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+}
+var resizeTimer = null;
+addEventListener('resize', function(){
+  clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120);
+});
+resize();
+
+/* 色ユーティリティ */
+function hsvStr(h, s, v, alpha){
+  h = ((h % 1) + 1) % 1;
+  s = Math.max(0, Math.min(1, s));
+  v = Math.max(0, Math.min(1, v));
+  var i = Math.floor(h * 6), f = h * 6 - i;
+  var p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+  var r, g, b;
+  switch(i % 6){
+    case 0: r = v; g = t; b = p; break;
+    case 1: r = q; g = v; b = p; break;
+    case 2: r = p; g = v; b = t; break;
+    case 3: r = p; g = q; b = v; break;
+    case 4: r = t; g = p; b = v; break;
+    default: r = v; g = p; b = q;
+  }
+  if(alpha !== undefined){
+    return 'rgba(' + (r * 255 | 0) + ',' + (g * 255 | 0) + ',' + (b * 255 | 0) + ',' + alpha.toFixed(3) + ')';
+  }
+  return 'rgb(' + (r * 255 | 0) + ',' + (g * 255 | 0) + ',' + (b * 255 | 0) + ')';
+}
+
+function drawPolygonPath(c, cx, cy, r, sides, ang){
+  c.beginPath();
+  for(var i = 0; i < sides; i++){
+    var a = ang + (Math.PI * 2 * i) / sides;
+    var x = cx + r * Math.cos(a);
+    var y = cy + r * Math.sin(a);
+    if(i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.closePath();
+}
+
+function drawStarPath(c, cx, cy, rOut, rIn, points, ang){
+  c.beginPath();
+  for(var i = 0; i < points * 2; i++){
+    var r = (i % 2 === 0) ? rOut : rIn;
+    var a = ang + (Math.PI * i) / points;
+    var x = cx + r * Math.cos(a);
+    var y = cy + r * Math.sin(a);
+    if(i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.closePath();
+}
+
+function avgBand(loHz, hiHz){
+  var nyq = actx.sampleRate / 2;
+  var binHz = nyq / analyser.frequencyBinCount;
+  var a = Math.max(1, Math.floor(loHz / binHz));
+  var b = Math.min(freqData.length - 1, Math.ceil(hiHz / binHz));
+  var sum = 0, mx = 0, n = 0;
+  for(var i = a; i <= b; i++){
+    var v = freqData[i];
+    sum += v;
+    if(v > mx) mx = v;
+    n++;
+  }
+  return { avg: n ? (sum / n) / 255 : 0, max: mx / 255 };
+}
+
+/* ソースとなる幾何学テクスチャを描画 */
+function renderGeometry(t, baseHue, sides, th){
+  var W = srcSize, H = srcSize, cx = W / 2, cy = H / 2, scale = W / 2;
+  var lwScale = (W / 520) * th.lineMul;
+  sctx.fillStyle = th.bg;
+  sctx.fillRect(0, 0, W, H);
+  sctx.globalCompositeOperation = 'lighter';
+
+  var accentHue = baseHue + th.accent + 0.06 * bandMid;
+  var subHue = baseHue + th.sub;
+  var sat = th.sat;
+
+  /* 1. 面と線で重ねる回転多角形（線数を絞ってステンドグラス風に） */
+  var ringCount = 3;
+  for(var i = ringCount - 1; i >= 0; i--){
+    var frac = (i + 1) / ringCount;
+    var r = scale * (0.20 + 0.62 * frac + 0.08 * bandBass * Math.sin(phase * 1.3 + i * 0.9));
+    var ang = phase * (i % 2 === 0 ? 0.52 : -0.38) + i * (Math.PI / sides);
+    drawPolygonPath(sctx, cx, cy, r, sides, ang);
+
+    /* 半透明のカラー面 */
+    var fg = sctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r);
+    var fillAlpha = (0.14 + 0.10 * bandBass + 0.08 * kickZoom) * (i === 0 ? 1.3 : 0.75);
+    fg.addColorStop(0, hsvStr(baseHue + 0.08 * i, sat * 0.9, 0.95, fillAlpha * 0.35));
+    fg.addColorStop(1, hsvStr(baseHue + 0.06 * i, sat * 0.95, 0.92, fillAlpha));
+    sctx.fillStyle = fg;
+    sctx.fill();
+
+    /* 外周の輪郭線（控えめな太さ） */
+    sctx.strokeStyle = hsvStr(baseHue + 0.05 * i, sat * 0.85, 0.98, 0.38 + 0.35 * frac);
+    sctx.lineWidth = (1.1 + 1.4 * kickZoom) * lwScale;
+    sctx.stroke();
+
+    /* 格子線は最外層だけに残してすっきりさせる */
+    if(i === ringCount - 1){
+      var innerR = r * 0.72;
+      var innerAng = -ang * 0.65;
+      sctx.strokeStyle = hsvStr(subHue, sat * 0.75, 0.90, 0.22 + 0.22 * bandMid);
+      sctx.lineWidth = 1.0 * lwScale;
+      sctx.beginPath();
+      for(var v = 0; v < sides; v++){
+        var a1 = ang + (Math.PI * 2 * v) / sides;
+        var a2 = innerAng + (Math.PI * 2 * v) / sides;
+        sctx.moveTo(cx + r * Math.cos(a1), cy + r * Math.sin(a1));
+        sctx.lineTo(cx + innerR * Math.cos(a2), cy + innerR * Math.sin(a2));
+      }
+      sctx.stroke();
+    }
+  }
+
+  /* 2. 面で光るスターバースト + 中央の宝石ポリゴン */
+  var rOut = scale * (0.44 + 0.26 * bandMid + 0.14 * kickZoom);
+  var rIn = scale * (0.17 + 0.12 * (1 - 0.35 * bandMid) + 0.06 * bandBass);
+  drawStarPath(sctx, cx, cy, rOut, rIn, sides, -phase * 0.75 + 0.20 * Math.sin(t * 1.2));
+  var sg = sctx.createRadialGradient(cx, cy, rIn * 0.3, cx, cy, rOut);
+  sg.addColorStop(0, hsvStr(accentHue, sat * 0.75, 1.0, 0.30 + 0.24 * bandAtk + 0.18 * kickZoom));
+  sg.addColorStop(1, hsvStr(accentHue, sat, 0.95, 0.12 + 0.14 * bandMid));
+  sctx.fillStyle = sg;
+  sctx.fill();
+  sctx.strokeStyle = hsvStr(accentHue, sat * 0.75, 1.0, 0.58 + 0.28 * bandAtk);
+  sctx.lineWidth = (1.3 + 1.8 * bandAtk) * lwScale;
+  sctx.stroke();
+
+  drawPolygonPath(sctx, cx, cy, rIn * 1.05, sides, phase * 1.05);
+  sctx.fillStyle = hsvStr(subHue, sat * 0.65, 1.0, 0.26 + 0.28 * kickZoom);
+  sctx.fill();
+
+  /* 3. 万華鏡のビーズ風・面を主役にした幾何学パーツ */
+  for(var j = 0; j < shards.length; j++){
+    var sh = shards[j];
+    var orbitR = scale * (0.16 + 0.68 * sh.r) * (0.90 + 0.14 * bandBass + 0.10 * kickZoom);
+    var orbitA = sh.a + phase * sh.sp * (0.75 + 0.55 * bandMid);
+    var px = cx + orbitR * Math.cos(orbitA);
+    var py = cy + orbitR * Math.sin(orbitA);
+    var sz = scale * (0.048 + 0.068 * sh.sz) * (0.85 + 0.45 * bandMid + 0.28 * bandHigh);
+    var selfRot = orbitA * 2 + t * (j % 2 === 0 ? 1.4 : -1.6);
+    var shHue = (j % 3 === 0) ? (accentHue + 0.10 * sh.r) : (baseHue + 0.18 * sh.r);
+
+    if(sh.kind === 0){
+      drawPolygonPath(sctx, px, py, sz, 4, selfRot);
+      sctx.fillStyle = hsvStr(shHue, sat * 0.92, 0.92, th.shardFill + 0.20 + 0.24 * bandHigh);
+      sctx.fill();
+      if(j % 2 === 0){
+        sctx.strokeStyle = hsvStr(shHue, sat * 0.55, 1.0, 0.65);
+        sctx.lineWidth = 1.0 * lwScale;
+        sctx.stroke();
+      }
+    } else if(sh.kind === 1){
+      drawPolygonPath(sctx, px, py, sz * 1.15, 3, selfRot);
+      sctx.fillStyle = hsvStr(shHue, sat * 0.88, 0.95, th.shardFill + 0.16 + 0.22 * bandMid);
+      sctx.fill();
+    } else {
+      var dr = sz * (0.34 + 0.34 * bandHigh);
+      sctx.fillStyle = hsvStr(subHue, sat * 0.45, 1.0, 0.45 + 0.42 * bandHigh);
+      sctx.beginPath();
+      sctx.arc(px, py, dr, 0, Math.PI * 2);
+      sctx.fill();
+    }
+  }
+
+  /* 4. 控えめな放射線（アクセント程度に本数を半分へ） */
+  var rayN = sides;
+  sctx.strokeStyle = hsvStr(baseHue, sat * 0.45, 1.0, 0.12 + 0.30 * bandHigh + 0.18 * bandAtk);
+  sctx.lineWidth = 0.9 * lwScale;
+  sctx.beginPath();
+  for(var k = 0; k < rayN; k++){
+    var ra = phase * 0.25 + (Math.PI * 2 * k) / rayN;
+    var r0 = scale * 0.10;
+    var r1 = scale * (0.76 + 0.18 * bandMid);
+    sctx.moveTo(cx + r0 * Math.cos(ra), cy + r0 * Math.sin(ra));
+    sctx.lineTo(cx + r1 * Math.cos(ra), cy + r1 * Math.sin(ra));
+  }
+  sctx.stroke();
+
+  sctx.globalCompositeOperation = 'source-over';
+
+  /* 外周を背景色へなじませて四角い境界線を出さない */
+  var edgeGrad = sctx.createRadialGradient(cx, cy, scale * 0.72, cx, cy, scale * 0.99);
+  edgeGrad.addColorStop(0, 'rgba(5,7,16,0)');
+  edgeGrad.addColorStop(1, th.bg);
+  sctx.fillStyle = edgeGrad;
+  sctx.fillRect(0, 0, W, H);
+}
+
+var lastT = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  var t = now / 1000;
+  var gain = gainEl.value / 100;
+  var whiteStrength = whiteoutEl.value / 100;
+
+  var playing = analyser && (isDemoPlaying || (hasFile && !audio.paused));
+  if(playing){
+    analyser.getByteFrequencyData(freqData);
+    var kB = avgBand(35, 140);
+    var bB = avgBand(30, 250);
+    var mB = avgBand(250, 3500);
+    var hB = avgBand(6000, 16000);
+
+    var rawKick = Math.min(1, (0.45 * kB.avg + 0.55 * kB.max) * gain * 1.45);
+    var rawBass = Math.min(1, bB.avg * gain * 1.25);
+    var rawMid  = Math.min(1, mB.avg * gain * 1.75);
+    var rawHigh = Math.min(1, hB.avg * gain * 2.65);
+    var rawVol  = Math.min(1, (rawBass * 0.4 + rawMid * 0.4 + rawHigh * 0.2));
+
+    var decayFast = Math.pow(0.84, dt * 30);
+    var decayMid  = Math.pow(0.75, dt * 30);
+    bandKick = Math.max(rawKick, bandKick * decayFast);
+    bandBass += (rawBass - bandBass) * Math.min(1, dt * 10);
+    bandMid  += (rawMid  - bandMid)  * Math.min(1, dt * 12);
+    bandHigh += (rawHigh - bandHigh) * Math.min(1, dt * 14);
+    bandVol  += (rawVol  - bandVol)  * Math.min(1, dt * 10);
+
+    /* キックの低域の立ち上がりだけを鋭く拾って一瞬ズーム */
+    var kickRise = Math.max(0, rawKick - kickBase);
+    kickBase += (rawKick - kickBase) * Math.min(1, dt * 2.4);
+    var kickHit = (rawKick > 0.22 && kickRise > 0.045) ? Math.min(1, 0.55 + (kickRise - 0.03) * 5.0 + rawKick * 0.35) : 0;
+    var decayZoom = Math.pow(0.78, dt * 30);
+    kickZoom = Math.max(kickHit, kickZoom * decayZoom);
+
+    var dv = Math.max(0, rawVol - prevVol);
+    bandAtk = Math.max(Math.min(1, dv * 4.5), bandAtk * decayMid);
+    prevVol = rawVol;
+  } else {
+    /* 待機・一時停止時：静かに漂うだけの控えめな動き */
+    bandKick = 0.06 + 0.04 * Math.sin(t * 1.2);
+    bandBass = 0.14 + 0.06 * Math.sin(t * 0.9);
+    bandMid  = 0.15 + 0.05 * Math.sin(t * 0.7);
+    bandHigh = 0.06 + 0.03 * Math.sin(t * 1.3);
+    bandVol  = 0.12;
+    bandAtk  = 0;
+    kickBase = 0;
+    kickZoom = 0;
+  }
+
+  punch = Math.max(bandKick, punch * Math.pow(0.72, dt * 30));
+  /* 無音時はほとんど止まるくらい穏やかに、音が鳴った時だけしっかり動く */
+  phase += (playing ? (0.06 + 1.55 * bandMid + 0.95 * kickZoom) : 0.12) * dt;
+
+  var th = themes[themeIdx];
+  var curSides = parseInt(sideSel.value, 10) || 6;
+  var segments = parseInt(segSel.value, 10) || 12;
+  var baseHue = (th.base + th.swing * Math.sin(t * 0.16) + 0.12 * bandMid) % 1;
+
+  /* 1) 幾何学ソースキャンバス更新 */
+  renderGeometry(t, baseHue, curSides, th);
+
+  /* 2) メインキャンバスへカレイドスコープ折り返し描画 */
+  var W = canvas.width, H = canvas.height;
+  var cx = W / 2, cy = H / 2;
+  var diag = Math.hypot(W, H) / 2;
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = th.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  var ox = Math.sin(t * 1.6) * 14 * kickZoom;
+  var oy = Math.cos(t * 1.9) * 12 * kickZoom;
+  var rot = (playing ? (t * 0.03) : (t * 0.02)) + phase * 0.08 + Math.sin(t * 2.2) * 0.03 * kickZoom;
+  var zoomScale = 1.0 + 0.06 * bandBass + 0.62 * kickZoom;
+
+  if(mode === 'polar'){
+    var segAng = (Math.PI * 2) / segments;
+    var halfAng = segAng / 2;
+    var drawR = diag * 1.05;
+    var imgW = Math.min(W, H) * 0.92 * zoomScale;
+
+    ctx.save();
+    ctx.translate(cx + ox, cy + oy);
+    ctx.rotate(rot);
+    for(var s = 0; s < segments; s++){
+      ctx.save();
+      ctx.rotate(s * segAng);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, drawR, -0.004, halfAng + 0.004);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(srcCanvas, -imgW / 2, -imgW / 2, imgW, imgW);
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate((s + 1) * segAng);
+      ctx.scale(1, -1);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, drawR, -0.004, halfAng + 0.004);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(srcCanvas, -imgW / 2, -imgW / 2, imgW, imgW);
+      ctx.restore();
+    }
+    ctx.restore();
+  } else {
+    /* タイル（直交鏡像折り返し） */
+    var cols = Math.max(2, Math.round(segments / 2));
+    var tileW = (W / cols) * zoomScale;
+    var tileH = tileW;
+    var rows = Math.ceil(H / tileH) + 2;
+    var nCols = Math.ceil(W / tileW) + 2;
+    ctx.save();
+    ctx.translate(cx + ox, cy + oy);
+    for(var ty = -Math.ceil(rows / 2); ty <= Math.ceil(rows / 2); ty++){
+      for(var tx = -Math.ceil(nCols / 2); tx <= Math.ceil(nCols / 2); tx++){
+        ctx.save();
+        ctx.translate(tx * tileW, ty * tileH);
+        ctx.scale(Math.abs(tx) % 2 === 1 ? -1 : 1, Math.abs(ty) % 2 === 1 ? -1 : 1);
+        ctx.drawImage(srcCanvas, -tileW / 2, -tileH / 2, tileW, tileH);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  /* 3) 高域・アタックでの発光フラッシュ（白飛び） */
+  var flashAlpha = Math.min(0.75, whiteStrength * (0.48 * bandHigh + 0.34 * bandAtk));
+  if(flashAlpha > 0.01){
+    var fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, diag);
+    fg.addColorStop(0, 'rgba(255,255,255,' + flashAlpha.toFixed(3) + ')');
+    fg.addColorStop(0.6, hsvStr(baseHue, 0.25, 1.0, flashAlpha * 0.45));
+    fg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* 4) 中央をわずかに沈める逆ビネットで奥行き感を演出 */
+  var vg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(W, H) * 0.42);
+  vg.addColorStop(0, 'rgba(3,4,10,0.34)');
+  vg.addColorStop(1, 'rgba(3,4,10,0)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
