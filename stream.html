@@ -159,9 +159,10 @@
   <span class="ctl">マイク感度 <input id="sens" type="range" min="1" max="100" value="55"></span>
   <span class="ctl">音量 <span id="meter"><span id="meterfill" style="display:block"></span></span></span>
   <span class="ctl"><label><input id="commenttoggle" type="checkbox" checked> 自動コメント</label></span>
-  <div id="status"><b>「配信スタート」</b>を押すとマイクの許可を求められます。許可すると、話し声に合わせてみゆの口が動きます♪ マイクの音はこのページの中だけで使われて、どこにも送られません。</div>
+  <span class="ctl"><label><input id="bgmtoggle" type="checkbox" checked> BGM</label></span>
+  <div id="status"><b>「配信スタート」</b>を押すとマイクの許可を求められます。許可すると、話し声に合わせてみゆの口が動いて、BGM「のんきな日常」も流れます♪ マイクの音はこのページの中だけで使われて、どこにも送られません。</div>
 </div>
-<p class="note">※ コメントと視聴者数は、配信者気分を味わうための自動シミュレーションです。話すと少し遅れてコメントが増えて、静かなときはポツポツになります。声の大きさでもコメントが変わりますよ。背景は<a href="stream-bg.html?help=1" style="color:#ffd7ea">ゆめかわ配信背景</a>で、時間帯で空の色が変わります。マイクが使えない環境では「声のテスト」ボタンを押している間、口が動きます。</p>
+<p class="note">※ コメントと視聴者数は、配信者気分を味わうための自動シミュレーションです。話すと少し遅れてコメントが増えて、静かなときはポツポツになります。声の大きさでもコメントが変わりますよ。背景は<a href="stream-bg.html?help=1" style="color:#ffd7ea">ゆめかわ配信背景</a>で、時間帯で空の色が変わります。マイクが使えない環境では「声のテスト」ボタンを押している間、口が動きます。BGMは「のんきな日常」で、配信スタートで流れ始め、ストップで止まります（チェックを外すと鳴りません）。</p>
 
 <script>
 "use strict";
@@ -250,12 +251,42 @@ function frame() {
 }
 requestAnimationFrame(frame);
 
+
+// ---- BGM（のんきな日常） ----
+const bgm = new Audio("stream-bgm.mp3");
+bgm.loop = true;
+bgm.preload = "none";
+bgm.volume = 0;
+const BGM_VOLUME = 0.22;   // 控えめに
+let bgmFadeId = null;
+function fadeBgm(target, ms, done) {
+  clearInterval(bgmFadeId);
+  const from = bgm.volume, t0 = performance.now();
+  bgmFadeId = setInterval(() => {
+    const k = Math.min((performance.now() - t0) / ms, 1);
+    bgm.volume = from + (target - from) * k;
+    if (k >= 1) { clearInterval(bgmFadeId); bgmFadeId = null; if (done) done(); }
+  }, 50);
+}
+function startBgm() {
+  if (!$("bgmtoggle").checked) return;
+  bgm.play().then(() => fadeBgm(BGM_VOLUME, 1500)).catch(() => {});
+}
+function stopBgm(reset) {
+  fadeBgm(0, 700, () => { bgm.pause(); if (reset) bgm.currentTime = 0; });
+}
+$("bgmtoggle").addEventListener("change", () => {
+  if (!live) return;
+  if ($("bgmtoggle").checked) startBgm(); else stopBgm(false);
+});
+
 // ---- 配信スタート／ストップ ----
 let live = false, startedAt = 0, timerId = null, commentTimer = null;
 let viewers = 0;
 
 $("startbtn").addEventListener("click", async () => {
   if (live) { stopLive(); return; }
+  startBgm();
   $("status").innerHTML = "マイクの許可を待っています…";
   try {
     micStream = await navigator.mediaDevices.getUserMedia({
@@ -298,6 +329,7 @@ function startLive() {
 }
 function stopLive() {
   live = false;
+  stopBgm(true);
   clearInterval(timerId); clearTimeout(commentTimer);
   clearTimeout(burstTimer); burstTimer = null;
   burstTimers.forEach(clearTimeout); burstTimers = [];
@@ -331,7 +363,7 @@ const COMMENTS = [
   "かわいいかわいい","リボン似合ってる","名前プレートいいね","LIVE感ある！","同接ふえてきた",
   "おすすめから来ました","チャンネル登録したよ","通知オンにした","次も楽しみ","また来るね",
   "ゆっくりしていってね、って言われたい","キリ番踏んだ！","足跡残しに来ました","相互リンクしませんか",
-  "懐かしい気持ちになる","ガラケー思い出す","着メロ作ってほしい","歌ってほしいな","BGMもほしい",
+  "懐かしい気持ちになる","ガラケー思い出す","着メロ作ってほしい","歌ってほしいな","BGMいいね〜",
   "作業用にちょうどいい","寝落ちしそう……","おやすみ前の癒し","朝にも見たい","夕方の空も見てみたい",
   "鳩が出るの待ってる","ぽっぽー♪","正時が楽しみ","コメント欄あたたかい","みんな優しいね",
   "草","わかる","それな","ほんとそれ","たしかに","なるほど〜","へえ〜！","おお〜！",
