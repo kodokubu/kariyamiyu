@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ゆめかわ配信背景｜刈谷みゆ</title>
+<meta name="description" content="時間帯で空の色が少しずつ変わる、時計と鳩時計つきのゆめかわ配信背景です。OBSのブラウザソースにURLを指定するだけで使えます。刈谷みゆのホムペ内コンテンツ。">
+<link rel="canonical" href="https://kariyamiyu.pages.dev/stream-bg">
+<meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ">
+<meta property="og:title" content="ゆめかわ配信背景｜刈谷みゆ">
+<meta property="og:description" content="時間帯で空の色が少しずつ変わる、時計と鳩時計つきのゆめかわ配信背景です。OBSのブラウザソースにURLを指定するだけで使えます。">
+<meta property="og:url" content="https://kariyamiyu.pages.dev/stream-bg">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<!--
+  ゆめかわ配信背景
+  OBSの「ブラウザ」ソースで https://kariyamiyu.pages.dev/stream-bg を読み込むと、
+  時間帯で空の色が少しずつ変わる配信背景になります。
+
+  URLのうしろに付けられる設定（例: stream-bg?name=みゆ&hour=19.5）
+    name   … 左下に出す名前（付けなければ出ません）
+    color  … アクセント色（例: color=ff8fb8）
+    hour   … 時間帯プレビュー（0〜24。例: hour=7 / hour=17.5 / hour=22）
+    cuckoo … cuckoo=1 で鳩時計がすぐ顔を出します（動作確認用）
+    help   … help=1 で使い方を表示します
+  キーボードの C を押しても鳩時計が顔を出します。
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro",
+                 "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+    background: linear-gradient(180deg, var(--sky-top), var(--sky-mid) 55%, var(--sky-bottom));
+    --accent: #ff8fb8;
+    --sky-top: #8fd0f5; --sky-mid: #cdeffd; --sky-bottom: #ffe3f0;
+    --hill-back: #b8e6c9; --hill-front: #8fd8ae;
+  }
+  #scene { position: absolute; inset: 0; }
+
+  /* 星・キラキラ（夜ほど濃く） */
+  #stars { position: absolute; inset: 0; opacity: 0; }
+  .star {
+    position: absolute; border-radius: 50%; background: #fff;
+    animation: twinkle 2.6s ease-in-out infinite alternate;
+  }
+  @keyframes twinkle { from { transform: scale(.6); opacity: .45; } to { transform: scale(1.25); opacity: 1; } }
+  .sparkle {
+    position: absolute; color: #fff; opacity: .8; pointer-events: none;
+    animation: twinkle 3.4s ease-in-out infinite alternate;
+    text-shadow: 0 0 8px #fff;
+  }
+
+  /* 太陽と月 */
+  #sun, #moon {
+    position: absolute; width: 9vmin; height: 9vmin; border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  #sun {
+    background: radial-gradient(circle at 40% 40%, #fffbe8, #ffe98a 60%, #ffd35c);
+    box-shadow: 0 0 6vmin 2.5vmin rgba(255, 225, 130, .55);
+  }
+  #moon {
+    background: radial-gradient(circle at 38% 38%, #fffef5, #f3ead0 65%, #e2d3ac);
+    box-shadow: 0 0 5vmin 1.6vmin rgba(255, 248, 210, .4);
+  }
+  #moon::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background:
+      radial-gradient(circle at 62% 55%, rgba(210,190,150,.55) 0 9%, transparent 10%),
+      radial-gradient(circle at 45% 72%, rgba(210,190,150,.45) 0 7%, transparent 8%),
+      radial-gradient(circle at 72% 32%, rgba(210,190,150,.4) 0 6%, transparent 7%);
+  }
+
+  /* 雲 */
+  .cloud {
+    position: absolute; background: rgba(255,255,255,.88); border-radius: 999px;
+    animation: drift linear infinite;
+  }
+  .cloud::before, .cloud::after {
+    content: ""; position: absolute; background: inherit; border-radius: 50%;
+  }
+  .cloud::before { width: 55%; height: 170%; left: 14%; top: -95%; }
+  .cloud::after  { width: 38%; height: 120%; right: 12%; top: -60%; }
+  @keyframes drift { from { transform: translateX(-22vw); } to { transform: translateX(122vw); } }
+
+  /* 丘 */
+  #hill-back, #hill-front { position: absolute; left: -10%; width: 120%; border-radius: 50% 50% 0 0; }
+  #hill-back  { bottom: -16vh; height: 30vh; background: var(--hill-back); opacity: .75; }
+  #hill-front { bottom: -20vh; height: 30vh; background: var(--hill-front); opacity: .9; }
+
+  /* レースの額縁 */
+  #frame {
+    position: absolute; inset: 1.6vmin; border-radius: 3.2vmin; pointer-events: none;
+    border: .55vmin dashed rgba(255,255,255,.85);
+    box-shadow: inset 0 0 0 .35vmin rgba(255,255,255,.35);
+  }
+  .corner { position: absolute; font-size: 4.2vmin; color: var(--accent); pointer-events: none;
+            text-shadow: 0 .3vmin 0 rgba(255,255,255,.8); }
+  .corner.tl { top: 1.2vmin; left: 2.2vmin; transform: rotate(-18deg); }
+  .corner.tr { top: 1.2vmin; right: 2.2vmin; transform: rotate(18deg); }
+  .corner.bl { bottom: 1.2vmin; left: 2.2vmin; transform: rotate(18deg); }
+  .corner.br { bottom: 1.2vmin; right: 2.2vmin; transform: rotate(-18deg); }
+
+  /* 時計カード（左上） */
+  #clock-card {
+    position: absolute; top: 4.5vmin; left: 4.5vmin;
+    background: rgba(255,255,255,.82); border-radius: 2.6vmin;
+    border: .45vmin solid var(--accent);
+    padding: 1.8vmin 3vmin 1.5vmin; text-align: center; color: #6b4a63;
+    box-shadow: 0 1vmin 3vmin rgba(120,70,110,.22);
+  }
+  #clock { font-size: 8.2vmin; font-weight: bold; line-height: 1; letter-spacing: .04em; }
+  #clock .colon { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  #seconds { font-size: 3vmin; color: var(--accent); font-weight: bold; margin-left: .6vmin; }
+  #date { font-size: 3.1vmin; margin-top: .8vmin; }
+  #date .motif { color: var(--accent); }
+
+  /* 名前プレート（左下、name指定時のみ） */
+  #name-plate {
+    position: absolute; left: 4.5vmin; bottom: 5vmin; display: none;
+    background: rgba(255,255,255,.85); color: #6b4a63;
+    border: .45vmin solid var(--accent); border-radius: 999px;
+    font-size: 4vmin; font-weight: bold; padding: 1vmin 3.4vmin;
+    box-shadow: 0 1vmin 3vmin rgba(120,70,110,.22);
+  }
+
+  /* 鳩時計（右上） */
+  #cuckoo-house { position: absolute; top: 5vmin; right: 5vmin; width: 17vmin; height: 21vmin; cursor: pointer; }
+  #cuckoo-roof {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 9.5vmin solid transparent; border-right: 9.5vmin solid transparent;
+    border-bottom: 6.5vmin solid var(--accent);
+    filter: drop-shadow(0 .4vmin 0 rgba(255,255,255,.7));
+  }
+  #cuckoo-body {
+    position: absolute; top: 5.6vmin; left: 50%; transform: translateX(-50%);
+    width: 13.5vmin; height: 15vmin; background: rgba(255,251,246,.94);
+    border: .45vmin solid var(--accent); border-radius: 1.6vmin;
+    box-shadow: 0 1vmin 3vmin rgba(120,70,110,.25);
+  }
+  #cuckoo-door {
+    position: absolute; top: 1.1vmin; left: 50%; transform: translateX(-50%);
+    width: 5.6vmin; height: 6.4vmin; background: #7a5570;
+    border-radius: 2.8vmin 2.8vmin .8vmin .8vmin; overflow: visible;
+  }
+  #bird {
+    position: absolute; left: 50%; bottom: .4vmin; width: 4.6vmin; height: 5.4vmin;
+    transform: translate(-50%, 115%) scale(.6); opacity: 0;
+    transition: transform .45s cubic-bezier(.34,1.56,.64,1), opacity .3s;
+  }
+  #cuckoo-house.pop #bird { transform: translate(-50%, 6%) scale(1); opacity: 1; animation: bob .5s ease-in-out infinite alternate; }
+  @keyframes bob { from { margin-bottom: 0; } to { margin-bottom: .7vmin; } }
+  #bird .body {
+    position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 4.2vmin; height: 4.6vmin; background: #a8dcff; border-radius: 50% 50% 46% 46%;
+    border: .3vmin solid #fff;
+  }
+  #bird .belly {
+    position: absolute; bottom: .5vmin; left: 50%; transform: translateX(-50%);
+    width: 2.4vmin; height: 2.6vmin; background: #fff; border-radius: 50%;
+  }
+  #bird .eye { position: absolute; top: 1.5vmin; width: .55vmin; height: .8vmin; background: #4a3550; border-radius: 50%; }
+  #bird .eye.l { left: 1.15vmin; } #bird .eye.r { right: 1.15vmin; }
+  #bird .beak {
+    position: absolute; top: 2.15vmin; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0; border-left: .65vmin solid transparent; border-right: .65vmin solid transparent;
+    border-top: 1vmin solid #ffb35c;
+  }
+  #bird .cheek { position: absolute; top: 2.3vmin; width: 1vmin; height: .65vmin; background: #ffb7cd; border-radius: 50%; opacity: .9; }
+  #bird .cheek.l { left: .35vmin; } #bird .cheek.r { right: .35vmin; }
+  #bird .crest {
+    position: absolute; top: -.9vmin; left: 50%; transform: translateX(-50%) rotate(-8deg);
+    color: var(--accent); font-size: 2.2vmin; line-height: 1;
+  }
+  #cuckoo-face {
+    position: absolute; bottom: 1.2vmin; left: 50%; transform: translateX(-50%);
+    width: 6.4vmin; height: 6.4vmin; background: #fff; border-radius: 50%;
+    border: .4vmin solid var(--accent);
+  }
+  .hand { position: absolute; left: 50%; bottom: 50%; transform-origin: 50% 100%; background: #6b4a63; border-radius: 999px; }
+  #hand-h { width: .55vmin; height: 1.7vmin; margin-left: -.275vmin; }
+  #hand-m { width: .4vmin; height: 2.5vmin; margin-left: -.2vmin; background: var(--accent); }
+  #cuckoo-face::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: .8vmin; height: .8vmin;
+    transform: translate(-50%,-50%); background: #6b4a63; border-radius: 50%;
+  }
+  #pop-bubble {
+    position: absolute; top: 2.5vmin; right: 19vmin; white-space: nowrap;
+    background: rgba(255,255,255,.92); color: #6b4a63; font-size: 2.8vmin; font-weight: bold;
+    padding: .7vmin 2vmin; border-radius: 999px; border: .35vmin solid var(--accent);
+    opacity: 0; transform: translateY(1vmin); transition: opacity .3s, transform .3s;
+  }
+  #cuckoo-house.pop + #pop-bubble { opacity: 1; transform: translateY(0); }
+  #pendulum {
+    position: absolute; top: 20.4vmin; left: 50%; width: .35vmin; height: 4.6vmin;
+    background: rgba(255,255,255,.9); transform-origin: 50% 0;
+    animation: swing 1s ease-in-out infinite alternate;
+  }
+  #pendulum::after {
+    content: ""; position: absolute; bottom: -1.7vmin; left: 50%; transform: translateX(-50%);
+    width: 1.9vmin; height: 1.9vmin; border-radius: 50%; background: var(--accent);
+    border: .3vmin solid #fff;
+  }
+  @keyframes swing { from { transform: rotate(13deg); } to { transform: rotate(-13deg); } }
+
+  /* 使い方（help=1 のときだけ） */
+  #help {
+    position: absolute; left: 50%; bottom: 4vmin; transform: translateX(-50%);
+    display: none; background: rgba(60,40,70,.78); color: #fff;
+    font-size: 2.2vmin; line-height: 1.7; padding: 1.6vmin 3vmin; border-radius: 1.6vmin;
+    text-align: center; max-width: 92vw;
+  }
+</style>
+</head>
+<body>
+<div id="scene">
+  <div id="stars"></div>
+  <div id="sun"></div>
+  <div id="moon"></div>
+  <div id="clouds"></div>
+  <div id="hill-back"></div>
+  <div id="hill-front"></div>
+  <div id="frame"></div>
+  <div class="corner tl">♥</div><div class="corner tr">♥</div>
+  <div class="corner bl">♥</div><div class="corner br">♥</div>
+
+  <div id="clock-card">
+    <div id="clock"><span id="hh">--</span><span class="colon">:</span><span id="mm">--</span><span id="seconds">--</span></div>
+    <div id="date"></div>
+  </div>
+
+  <div id="name-plate"></div>
+
+  <div id="cuckoo-house" title="クリックで鳩が出ます">
+    <div id="cuckoo-roof"></div>
+    <div id="cuckoo-body">
+      <div id="cuckoo-door">
+        <div id="bird">
+          <div class="crest">♥</div>
+          <div class="body"></div><div class="belly"></div>
+          <div class="eye l"></div><div class="eye r"></div>
+          <div class="cheek l"></div><div class="cheek r"></div>
+          <div class="beak"></div>
+        </div>
+      </div>
+      <div id="cuckoo-face"><div class="hand" id="hand-h"></div><div class="hand" id="hand-m"></div></div>
+    </div>
+    <div id="pendulum"></div>
+  </div>
+  <div id="pop-bubble">ぽっぽー♪</div>
+
+  <div id="help">
+OBSの「ブラウザ」ソースで<br>
+    https://kariyamiyu.pages.dev/stream-bg<br>
+    を指定してください（幅1920・高さ1080）<br>
+    設定はURLの末尾に： ?name=名前 ／ ?hour=19.5（時間帯プレビュー）／ ?cuckoo=1（鳩の確認）<br>
+    鳩時計は毎正時に顔を出します。Cキーや鳩時計クリックでも出ます<br>
+    <a href="./" style="color:#ffd7ea">← ホムペへ戻る</a>
+  </div>
+</div>
+
+<script>
+"use strict";
+const params = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+
+// 曜日ごとのアクセント色とモチーフ（日〜土）
+const WEEK = [
+  { name: "日", color: "#f5b93f", motif: "♛" },
+  { name: "月", color: "#a78bdb", motif: "☾" },
+  { name: "火", color: "#ff7d9c", motif: "🍬" },
+  { name: "水", color: "#5db9e8", motif: "💧" },
+  { name: "木", color: "#5fc98e", motif: "🍀" },
+  { name: "金", color: "#f2c94c", motif: "★" },
+  { name: "土", color: "#ff8fb8", motif: "🎀" },
+];
+
+// 時間帯ごとの空の色 [時刻, 上, 中, 下, 星の濃さ, 丘(奥), 丘(手前)]
+const SKY = [
+  [0,    "#1b1b4d", "#3a2a6b", "#6b4a8f", 1,    "#3d5a63", "#2e4a52"],
+  [4,    "#23235c", "#4a3577", "#7d5a9e", 1,    "#425f66", "#335058"],
+  [5.5,  "#5a4a8f", "#c97ba8", "#f7c8a0", .35,  "#6f8f7d", "#57806a"],
+  [7,    "#8fd0f5", "#cdeffd", "#ffe3f0", 0,    "#b8e6c9", "#8fd8ae"],
+  [10,   "#7ecbf2", "#bdeef7", "#e6fff2", 0,    "#aee6c4", "#82d8a8"],
+  [13,   "#6fc3f7", "#aee9f5", "#fff3d6", 0,    "#b2e8bf", "#86dba2"],
+  [16,   "#8fc7f0", "#c9e4f7", "#ffe0ec", 0,    "#b0dfc2", "#87d3a6"],
+  [17.5, "#7a5fa8", "#e88bb0", "#ffb37a", .15,  "#7d9a80", "#64856b"],
+  [19,   "#3a3577", "#7a4a8f", "#c97ba8", .7,   "#4a6a66", "#3a5754"],
+  [21,   "#1e1e52", "#3d2c6e", "#66448c", 1,    "#3d5a63", "#2e4a52"],
+  [24,   "#1b1b4d", "#3a2a6b", "#6b4a8f", 1,    "#3d5a63", "#2e4a52"],
+];
+
+function hexRgb(hex) {
+  return [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
+}
+function mix(a, b, t) {
+  const A = hexRgb(a), B = hexRgb(b);
+  return "rgb(" + A.map((v,i) => Math.round(v + (B[i]-v)*t)).join(",") + ")";
+}
+function skyAt(hour) {
+  for (let i = 0; i < SKY.length - 1; i++) {
+    const a = SKY[i], b = SKY[i+1];
+    if (hour >= a[0] && hour <= b[0]) {
+      const t = (hour - a[0]) / (b[0] - a[0] || 1);
+      return {
+        top: mix(a[1], b[1], t), mid: mix(a[2], b[2], t), bottom: mix(a[3], b[3], t),
+        stars: a[4] + (b[4]-a[4])*t,
+        hillBack: mix(a[5], b[5], t), hillFront: mix(a[6], b[6], t),
+      };
+    }
+  }
+  return skyAt(0);
+}
+
+// 星とキラキラを散らす
+(function scatter() {
+  const box = $("stars");
+  for (let i = 0; i < 110; i++) {
+    const s = document.createElement("div");
+    s.className = "star";
+    const size = .25 + Math.random() * .55;
+    s.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*72}%;width:${size}vmin;height:${size}vmin;animation-delay:${-Math.random()*2.6}s`;
+    box.appendChild(s);
+  }
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement("div");
+    s.className = "sparkle";
+    s.textContent = Math.random() < .5 ? "✦" : "♥";
+    s.style.cssText = `left:${Math.random()*96}%;top:${Math.random()*80}%;font-size:${1.4+Math.random()*1.8}vmin;animation-delay:${-Math.random()*3.4}s`;
+    $("scene").appendChild(s);
+  }
+  const clouds = $("clouds");
+  [[6, 15, 95, 0], [16, 11, 130, -50], [26, 18, 110, -80], [38, 10, 150, -30], [48, 13, 120, -95]]
+    .forEach(([top, w, dur, delay]) => {
+      const c = document.createElement("div");
+      c.className = "cloud";
+      c.style.cssText = `top:${top}%;width:${w}vmin;height:${w*.32}vmin;animation-duration:${dur}s;animation-delay:${delay}s;opacity:.75`;
+      clouds.appendChild(c);
+    });
+})();
+
+// 鳩時計
+let popTimer = null;
+function popBird(ms = 12000) {
+  const house = $("cuckoo-house");
+  house.classList.add("pop");
+  clearTimeout(popTimer);
+  popTimer = setTimeout(() => house.classList.remove("pop"), ms);
+}
+$("cuckoo-house").addEventListener("click", () => popBird(6000));
+addEventListener("keydown", e => { if (e.key.toLowerCase() === "c") popBird(6000); });
+if (params.get("cuckoo") === "1") setTimeout(() => popBird(12000), 600);
+if (params.get("help") === "1") $("help").style.display = "block";
+
+const nameParam = params.get("name");
+if (nameParam) {
+  $("name-plate").textContent = "♥ " + nameParam + " ♥";
+  $("name-plate").style.display = "block";
+}
+const hourParam = params.has("hour") ? parseFloat(params.get("hour")) : null;
+const colorParam = params.get("color");
+
+let lastPopHour = -1;
+function tick() {
+  const now = new Date();
+  let h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+  if (hourParam !== null && !isNaN(hourParam)) {
+    h = Math.floor(hourParam) % 24;
+    m = Math.floor((hourParam % 1) * 60);
+    s = 0;
+  }
+  const hourFloat = h + m / 60 + s / 3600;
+
+  // 空の色（毎秒少しずつ移る）
+  const sky = skyAt(hourFloat);
+  const root = document.body.style;
+  root.setProperty("--sky-top", sky.top);
+  root.setProperty("--sky-mid", sky.mid);
+  root.setProperty("--sky-bottom", sky.bottom);
+  root.setProperty("--hill-back", sky.hillBack);
+  root.setProperty("--hill-front", sky.hillFront);
+  $("stars").style.opacity = sky.stars;
+
+  // 太陽（6〜18時）と月（18〜6時）が空を横切る
+  const sunT = (hourFloat - 6) / 12;
+  const moonT = ((hourFloat + 6) % 24) / 12;
+  const place = (el, t) => {
+    const x = 8 + t * 84;
+    const y = 42 - Math.sin(Math.max(0, Math.min(1, t)) * Math.PI) * 30;
+    el.style.left = x + "%";
+    el.style.top = y + "%";
+    el.style.opacity = (t > -0.04 && t < 1.04) ? Math.min(1, Math.sin(Math.max(0, Math.min(1, t)) * Math.PI) * 3 + .15) : 0;
+  };
+  place($("sun"), sunT);
+  place($("moon"), moonT);
+
+  // 曜日テーマ
+  const wk = WEEK[now.getDay()];
+  root.setProperty("--accent", colorParam ? "#" + colorParam.replace(/^#/, "") : wk.color);
+
+  // 時計と日付
+  $("hh").textContent = String(h).padStart(2, "0");
+  $("mm").textContent = String(m).padStart(2, "0");
+  $("seconds").textContent = String(s).padStart(2, "0");
+  $("date").innerHTML =
+    `${now.getMonth()+1}月${now.getDate()}日（${wk.name}）<span class="motif"> ${wk.motif}</span>`;
+  $("hand-h").style.transform = `rotate(${(h % 12) * 30 + m * .5}deg)`;
+  $("hand-m").style.transform = `rotate(${m * 6 + s * .1}deg)`;
+
+  // 毎正時に鳩が顔を出す
+  if (hourParam === null && m === 0 && s < 12 && lastPopHour !== h) {
+    lastPopHour = h;
+    popBird(12000);
+  }
+}
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
