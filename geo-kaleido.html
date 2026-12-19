@@ -181,7 +181,9 @@ var shards = [];
 /* 音声解析の状態 */
 var bandKick = 0, bandBass = 0, bandMid = 0, bandHigh = 0, bandVol = 0, bandAtk = 0;
 var prevVol = 0, punch = 0, phase = 0;
-var kickBase = 0, kickZoom = 0;
+var kickZoom = 0;
+/* EQグリッドVJ方式のキック検出（谷からの跳ね上がりで判定） */
+var kickValley = 1, kickAvg = 0, kickPrev = 0, lastBeatAt = 0, pulse = 0;
 
 function ensureAudio(){
   if(actx) return;
@@ -705,12 +707,12 @@ function frame(now){
   var playing = analyser && (isDemoPlaying || (hasFile && !audio.paused));
   if(playing){
     analyser.getByteFrequencyData(freqData);
-    var kB = avgBand(35, 140);
+    var kB = avgBand(35, 110);
     var bB = avgBand(30, 250);
     var mB = avgBand(250, 3500);
     var hB = avgBand(6000, 16000);
 
-    var rawKick = Math.min(1, (0.45 * kB.avg + 0.55 * kB.max) * gain * 1.45);
+    var rawKick = Math.min(1, (0.45 * kB.avg + 0.55 * kB.max) * gain);
     var rawBass = Math.min(1, bB.avg * gain * 1.25);
     var rawMid  = Math.min(1, mB.avg * gain * 1.75);
     var rawHigh = Math.min(1, hB.avg * gain * 2.65);
@@ -724,12 +726,26 @@ function frame(now){
     bandHigh += (rawHigh - bandHigh) * Math.min(1, dt * 14);
     bandVol  += (rawVol  - bandVol)  * Math.min(1, dt * 10);
 
-    /* キックの低域の立ち上がりだけを鋭く拾って一瞬ズーム */
-    var kickRise = Math.max(0, rawKick - kickBase);
-    kickBase += (rawKick - kickBase) * Math.min(1, dt * 2.4);
-    var kickHit = (rawKick > 0.22 && kickRise > 0.045) ? Math.min(1, 0.55 + (kickRise - 0.03) * 5.0 + rawKick * 0.35) : 0;
-    var decayZoom = Math.pow(0.78, dt * 30);
-    kickZoom = Math.max(kickHit, kickZoom * decayZoom);
+    /* キック検出はEQグリッドVJ方式：40〜120Hzだけを見て、
+       「直前の谷からどれだけ跳ね上がったか」で判定する。
+       四つ打ちでも谷→跳ね上がりの繰り返しで毎拍反応する。 */
+    var binHz = (actx.sampleRate / 2) / analyser.frequencyBinCount;
+    var bLo = Math.max(1, Math.round(40 / binHz)), bHi = Math.min(freqData.length - 1, Math.round(120 / binHz));
+    var bSum = 0, bMax = 0;
+    for(var bi = bLo; bi <= bHi; bi++){ bSum += freqData[bi]; if(freqData[bi] > bMax) bMax = freqData[bi]; }
+    var kick = (0.55 * (bSum / Math.max(1, bHi - bLo + 1)) + 0.45 * bMax) / 255;
+    var flux = kick - kickPrev; /* このフレームでの立ち上がり量 */
+    if(kick < kickValley) kickValley = kick;
+    else kickValley += (kick - kickValley) * Math.min(1, dt * 0.6); /* 谷はゆっくり忘れる（持続低音での誤爆防止） */
+    if(now - lastBeatAt > 180 && kick > 0.16 &&
+       kick > kickValley * 1.18 + 0.025 && kick > kickAvg &&
+       (flux > 0.01 || kick > kickValley * 1.7)){
+      pulse = Math.min(1, 0.75 + (kick - kickValley)); /* 強いキックほど大きく */
+      lastBeatAt = now;
+      kickValley = kick; /* 次の拍は、ここから下がってまた跳ねたら */
+    }
+    kickAvg += (kick - kickAvg) * Math.min(1, dt * 0.9);
+    kickPrev = kick;
 
     var dv = Math.max(0, rawVol - prevVol);
     bandAtk = Math.max(Math.min(1, dv * 4.5), bandAtk * decayMid);
@@ -742,10 +758,12 @@ function frame(now){
     bandHigh = 0.06 + 0.03 * Math.sin(t * 1.3);
     bandVol  = 0.12;
     bandAtk  = 0;
-    kickBase = 0;
-    kickZoom = 0;
+    kickValley = 1; kickPrev = 0; pulse = 0; /* 一時停止明けに古い谷で誤爆しないよう初期化 */
   }
 
+  pulse *= Math.exp(-dt * 4.2); /* キックの瞬間に膨らんで、すぐ戻る */
+  if(pulse < 0.001) pulse = 0;
+  kickZoom = pulse;
   punch = Math.max(bandKick, punch * Math.pow(0.72, dt * 30));
   /* 無音時はほとんど止まるくらい穏やかに、音が鳴った時だけしっかり動く */
   phase += (playing ? (0.06 + 1.55 * bandMid + 0.95 * kickZoom) : 0.12) * dt;
@@ -768,10 +786,16 @@ function frame(now){
   ctx.fillStyle = th.bg;
   ctx.fillRect(0, 0, W, H);
 
+  /* EQグリッドVJ方式：キックの瞬間、画面全体を中心から一瞬拡大する */
+  if(pulse > 0){
+    var pScale = 1 + 0.032 * Math.pow(pulse, 1.2);
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(pScale, pScale); ctx.translate(-cx, -cy);
+  }
   var ox = Math.sin(t * 1.6) * 14 * kickZoom;
   var oy = Math.cos(t * 1.9) * 12 * kickZoom;
   var rot = (playing ? (t * 0.03) : (t * 0.02)) + phase * 0.08 + Math.sin(t * 2.2) * 0.03 * kickZoom;
-  var zoomScale = 1.0 + 0.06 * bandBass + 0.62 * kickZoom;
+  var zoomScale = 1.0 + 0.06 * bandBass + 0.36 * kickZoom;
 
   if(mode === 'polar'){
     var segAng = (Math.PI * 2) / segments;
@@ -825,6 +849,8 @@ function frame(now){
     }
     ctx.restore();
   }
+
+  if(pulse > 0) ctx.restore();
 
   /* 3) 高域・アタックでの発光フラッシュ（白飛び） */
   var flashAlpha = Math.min(0.75, whiteStrength * (0.48 * bandHigh + 0.34 * bandAtk));
