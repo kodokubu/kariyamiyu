@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>フィルタメーカー｜刈谷みゆ</title><meta name="description" content="動画と写真にアナログテレビ風・映画風・写ルンです風・ガラケー風・AI風などのフィルタをかけて書き出せるメーカーです。刈谷みゆのホムペ内コンテンツ。"><link rel="canonical" href="https://kariyamiyu.pages.dev/filter"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="フィルタメーカー｜刈谷みゆ"><meta property="og:description" content="動画と写真にアナログテレビ風・映画風・写ルンです風・ガラケー風・AI風などのフィルタをかけて書き出せるメーカーです。"><meta property="og:url" content="https://kariyamiyu.pages.dev/filter"><meta name="twitter:card" content="summary"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<title>フィルタメーカー｜刈谷みゆ</title><meta name="description" content="動画と写真にアナログテレビ風・映画風・デジタルグリッチ・写ルンです風・ガラケー風・AI風などのフィルタをかけて書き出せるメーカーです。手持ち風のオンオフや日付表示も付けられます。刈谷みゆのホムペ内コンテンツ。"><link rel="canonical" href="https://kariyamiyu.pages.dev/filter"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="フィルタメーカー｜刈谷みゆ"><meta property="og:description" content="動画と写真にアナログテレビ風・映画風・デジタルグリッチ・写ルンです風・ガラケー風・AI風などのフィルタをかけて書き出せるメーカーです。手持ち風のオンオフや日付表示も付けられます。"><meta property="og:url" content="https://kariyamiyu.pages.dev/filter"><meta name="twitter:card" content="summary"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#14151a;color:#e8e9ee;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-size:14px;line-height:1.6}
@@ -15,7 +15,13 @@ main{max-width:980px;margin:0 auto;padding:12px 16px 40px;display:grid;grid-temp
 .preview{position:sticky;top:12px;text-align:center}
 @media(max-width:820px){.preview{position:static}}
 #stage{position:relative;display:inline-block;max-width:100%}
-#cv{display:block;max-width:100%;max-height:68vh;width:auto;height:auto;background:#000;border-radius:10px;border:1px solid #33363f}
+#cv{display:block;max-width:100%;max-height:68vh;width:auto;height:auto;background:#000;border-radius:10px;border:1px solid #33363f;cursor:zoom-in}
+#stage.zoomed{position:fixed;inset:0;z-index:60;background:rgba(8,8,12,.94);display:flex;align-items:center;justify-content:center;padding:14px}
+#stage.zoomed #cv{max-width:96vw;max-height:92vh;cursor:zoom-out;border-color:#555}
+#zoomclose{display:none;position:absolute;top:14px;right:16px;z-index:61;width:44px;height:44px;border-radius:50%;font-size:18px;line-height:1}
+#stage.zoomed #zoomclose{display:block}
+#zoomhint{color:#9aa0ae;font-size:12px;margin:6px auto 0}
+input[type=date]{background:#14151a;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8px;padding:7px 10px;font-family:inherit;font-size:14px;color-scheme:dark}
 #dropmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa0ae;text-align:center;padding:16px;pointer-events:none;line-height:1.9}
 .transport{display:flex;align-items:center;gap:10px;max-width:400px;margin:10px auto 0}
 #play{flex:0 0 auto;min-width:88px;white-space:nowrap;padding:8px 16px}
@@ -60,9 +66,11 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <main>
 <div class="preview">
 <div id="stage">
-<canvas id="cv" width="720" height="540"></canvas>
+<canvas id="cv" width="720" height="540" title="タップで拡大"></canvas>
+<button type="button" id="zoomclose" aria-label="拡大を閉じる">×</button>
 <div id="dropmsg">動画か写真を選ぶと<br>ここにプレビューが出ます<br><span class="small">ドラッグ＆ドロップもOK</span></div>
 </div>
+<p id="zoomhint" style="display:none">プレビューをタップすると大きく表示できます</p>
 <div class="transport" id="transport" style="display:none">
 <button type="button" id="play">▶ 再生</button>
 <input type="range" id="seek" min="0" max="1000" step="1" value="0">
@@ -86,8 +94,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <div class="btnrow" id="fx-video">
 <button type="button" data-fx="tv" class="sel">アナログテレビ風</button>
 <button type="button" data-fx="cinema">映画風</button>
-<button type="button" data-fx="dv">ハンディカム風</button>
-<button type="button" data-fx="shake">手持ち風</button>
+<button type="button" data-fx="glitch">デジタルグリッチ</button>
 </div>
 <p class="grouplabel">写真っぽい系</p>
 <div class="btnrow" id="fx-photo">
@@ -102,10 +109,16 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <div class="row"><label>フィルタの強さ<span class="val" id="strval">70%</span></label>
 <input type="range" id="strength" min="0" max="100" step="1" value="70"></div>
 <div class="btnrow">
+<button type="button" id="shaketoggle">手持ち風 OFF</button>
 <button type="button" id="datestamp">日付表示 OFF</button>
 <button type="button" id="compare" disabled>押している間だけ元画像</button>
 </div>
-<p class="small">日付表示はファイルの日付を、写ルンですみたいなオレンジの数字で右下に入れます。</p>
+<p class="small">手持ち風はフィルタとは別にオンオフできて、どのフィルタとも組み合わせられます。</p>
+<div class="btnrow" id="daterow" style="display:none;align-items:center">
+<label for="dateinput" class="small">日付を変更：</label>
+<input type="date" id="dateinput">
+</div>
+<p class="small">日付表示はファイルの日付を、写ルンですみたいなオレンジの数字で右下に入れます。オンにすると手入力で変えられます。</p>
 </section>
 
 <section class="card">
@@ -142,15 +155,14 @@ const vid=$("vid");
 let W=720,H=540;
 let kind=null; /* "video" | "image" */
 let img=null,hasFile=false,duration=0,fileDate=null,baseName="miyu-filter";
-let fx="tv",dateOn=false,compareOn=false;
+let fx="tv",dateOn=false,compareOn=false,shakeOn=false;
 let exporting=false,recorder=null,recChunks=[],cancelled=false;
 let actx=null,recDest=null,srcNode=null;
 let objUrl=null,dlUrl=null,dlFile=null;
 const FX_NOTES={
-  tv:"走査線・横ブレ・色にじみのブラウン管感",
+  tv:"走査線・横ブレ・色にじみと、画面が少し湾曲したブラウン管感",
   cinema:"暖色の階調・細かいグレイン・明るい場所に横フレア",
-  dv:"濃い色・色収差・インターレース線のホームビデオ感",
-  shake:"手で持って撮ったみたいに、ゆらゆら揺れます",
+  glitch:"地デジの電波が悪いときみたいに、ブロック状に崩れてズレます",
   photo:"色あせ・グレイン・光漏れのフィルム写真感",
   utsuru:"フラッシュで真ん中が明るく、隅が暗く落ちる感じ",
   garakei:"粗いドットと白っぽい色の、ガラケーカメラ感",
@@ -333,6 +345,104 @@ function renderBase(){
     octx.drawImage(img,0,0,W,H);
   }
 }
+/* ブラウン管の湾曲：横帯ごとに幅を変えて、真ん中が膨らんで見えるように描く */
+function drawCurved(s,filterStr){
+  const k=0.055*s; /* 湾曲の強さ */
+  const band=Math.max(4,Math.round(H/90));
+  ctx.save();
+  if(filterStr){try{ctx.filter=filterStr;}catch(e){}}
+  for(let y=0;y<H;y+=band){
+    const ny=(y+band/2)/H*2-1; /* -1..1 */
+    const fx2=1+k*(1-ny*ny)-k*0.55; /* 中央で広く、上下端で狭く */
+    const w=W*fx2;
+    ctx.drawImage(off,0,y,W,band,(W-w)/2,y,w,band+1);
+  }
+  ctx.restore();
+}
+/* ガラス面の映り込み＋周辺減光＋丸い四隅で、湾曲した画面らしく見せる */
+function drawCRTGlass(s){
+  const R=Math.max(W,H);
+  /* 上寄りの柔らかい映り込み */
+  ctx.save();
+  ctx.translate(W/2,H*0.36);
+  ctx.scale(1,0.62);
+  const g=ctx.createRadialGradient(0,0,0,0,0,R*0.62);
+  g.addColorStop(0,"rgba(255,255,255,"+(0.13*s).toFixed(3)+")");
+  g.addColorStop(0.55,"rgba(255,255,255,"+(0.04*s).toFixed(3)+")");
+  g.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(0,0,R*0.62,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  /* 楕円の周辺減光（standby風） */
+  ctx.save();
+  ctx.translate(W/2,H/2);
+  ctx.scale(1,H/W>0?Math.max(0.45,H/W):1);
+  const v=ctx.createRadialGradient(0,0,R*0.34,0,0,R*0.62);
+  v.addColorStop(0,"rgba(0,0,0,0)");
+  v.addColorStop(0.72,"rgba(15,3,22,"+(0.16*s).toFixed(3)+")");
+  v.addColorStop(1,"rgba(10,2,18,"+(0.62*s).toFixed(3)+")");
+  ctx.fillStyle=v;
+  ctx.fillRect(-W,-H,W*2,H*2);
+  ctx.restore();
+  /* 四隅を丸く落とす */
+  const cr=Math.min(W,H)*0.085*(0.4+0.6*s);
+  ctx.save();
+  ctx.fillStyle="rgba(5,2,10,"+(0.92*Math.min(1,s+0.15)).toFixed(3)+")";
+  const corner=(x,y,dx,dy)=>{
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.lineTo(x+dx*cr,y);
+    ctx.quadraticCurveTo(x,y,x,y+dy*cr);
+    ctx.closePath();ctx.fill();
+  };
+  corner(0,0,1,1);corner(W,0,-1,1);corner(0,H,1,-1);corner(W,H,-1,-1);
+  ctx.restore();
+}
+/* デジタルグリッチ用のブロック崩し */
+let glitchSeed=0;
+function drawGlitchBlocks(s,t){
+  const u=Math.min(W,H)/720;
+  const burst=(Math.sin(t*2.7)+Math.sin(t*7.3+1.7))>1.25; /* たまに大きく崩れる */
+  const n=Math.round((burst?60:30)*s)+6;
+  const cols=["rgba(0,255,170,","rgba(255,0,140,","rgba(60,180,255,","rgba(180,255,60,","rgba(255,220,0,"];
+  for(let i=0;i<n;i++){
+    const bw=(24+Math.random()*220)*u*(0.5+s);
+    const bh=(6+Math.random()*(burst?54:26))*u+3;
+    const x=Math.random()*(W-bw*0.4),y=Math.random()*H;
+    const dx=(Math.random()-0.5)*(burst?180:70)*u*s;
+    const r=Math.random();
+    if(r<0.62){
+      /* ブロックを横にずらして貼る */
+      ctx.drawImage(off,x,y,bw,bh,x+dx,y,bw,bh);
+    }else if(r<0.82){
+      /* 色ブロック */
+      ctx.fillStyle=cols[Math.floor(Math.random()*cols.length)]+(0.20+Math.random()*0.4*s).toFixed(3)+")";
+      ctx.fillRect(x,y,bw,bh);
+    }else{
+      /* 粗いモザイク状に潰す */
+      const tiny=drawGlitchBlocks._t||(drawGlitchBlocks._t=document.createElement("canvas"));
+      const pw=Math.max(2,Math.round(bw/14)),ph=Math.max(2,Math.round(bh/8));
+      if(tiny.width!==pw||tiny.height!==ph){tiny.width=pw;tiny.height=ph;}
+      tiny.getContext("2d").drawImage(off,x,y,bw,bh,0,0,pw,ph);
+      ctx.save();ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(tiny,0,0,pw,ph,x+dx*0.4,y,bw,bh);
+      ctx.restore();
+    }
+  }
+  /* 横帯ごとの大きなズレ（受信不良の段差） */
+  if(Math.random()<(burst?0.85:0.35)*s){
+    const bands=1+Math.floor(Math.random()*(burst?5:2));
+    for(let i=0;i<bands;i++){
+      const y=Math.random()*H,h=(10+Math.random()*70)*u+4;
+      const dx=(Math.random()-0.5)*(burst?260:110)*u*s;
+      ctx.drawImage(off,0,y,W,h,dx,y,W,h);
+      if(Math.random()<0.4){
+        ctx.fillStyle=cols[Math.floor(Math.random()*cols.length)]+(0.10*s).toFixed(3)+")";
+        ctx.fillRect(0,y,W,h);
+      }
+    }
+  }
+}
 function shakeTransform(t,s,amp){
   const dx=(Math.sin(t*1.7)*3.2+Math.sin(t*4.3+1.3)*1.8)*amp*s;
   const dy=(Math.sin(t*2.3+0.7)*4.2+Math.sin(t*5.1)*1.6)*amp*s;
@@ -351,12 +461,27 @@ function render(){
   const s=strength();
   const t=(kind==="video")?vid.currentTime:(performance.now()/1000);
   const u=Math.min(W,H)/720; /* ずれ量の基準 */
-  if(compareOn||fx==="none"||s<=0){
+  if(compareOn){
     ctx.drawImage(off,0,0);
     drawDate();
     return;
   }
   ctx.save();
+  if(shakeOn){
+    /* 手持ち風はフィルタと独立。強さスライダーも少し効く */
+    const amp=0.55+0.75*s;
+    shakeTransform(t,1,amp*1.15);
+    ctx.save();
+    ctx.globalAlpha=0.16*(0.4+0.6*s);
+    ctx.drawImage(off,Math.sin(t*4.3)*3*u,Math.cos(t*5.1)*3*u);
+    ctx.restore();
+  }
+  if(fx==="none"||s<=0){
+    ctx.drawImage(off,0,0);
+    ctx.restore();
+    drawDate();
+    return;
+  }
   if(fx==="tv"){
     ctx.save();
     ctx.globalAlpha=0.28*s;ctx.globalCompositeOperation="lighter";
@@ -365,10 +490,7 @@ function render(){
     try{ctx.filter="hue-rotate(-90deg) saturate(2)";}catch(e){}
     ctx.drawImage(off,4*u*s+1,0);
     ctx.restore();
-    ctx.save();
-    try{ctx.filter="saturate("+(1+0.18*s).toFixed(3)+") contrast("+(1+0.05*s).toFixed(3)+") brightness("+(1+0.03*s).toFixed(3)+")";}catch(e){}
-    ctx.drawImage(off,0,0);
-    ctx.restore();
+    drawCurved(s,"saturate("+(1+0.18*s).toFixed(3)+") contrast("+(1+0.05*s).toFixed(3)+") brightness("+(1+0.03*s).toFixed(3)+")");
     if(Math.random()<0.10*s){
       const bands=1+Math.floor(Math.random()*3);
       for(let i=0;i<bands;i++){
@@ -384,7 +506,7 @@ function render(){
     g.addColorStop(1,"rgba(255,255,255,0)");
     ctx.fillStyle=g;ctx.fillRect(0,ty-50,W,100);
     ctx.save();ctx.globalAlpha=s;ctx.fillStyle=scanPat;ctx.fillRect(0,0,W,H);ctx.restore();
-    drawVignette(0.32,0.72,"rgba(30,5,35,"+(0.32*s).toFixed(3)+")");
+    drawCRTGlass(s);
     ctx.fillStyle="rgba(255,255,255,0.5)";
     for(let i=0;i<70*s;i++){
       ctx.globalAlpha=Math.random()*0.16*s;
@@ -402,39 +524,19 @@ function render(){
     drawFlares(s);
     drawGrain(fineGrain,0.10*s);
     drawVignette(0.38,0.78,"rgba(12,7,4,"+(0.30*s).toFixed(3)+")");
-  }else if(fx==="dv"){
-    const jx=(Math.random()<0.06*s)?(Math.random()-0.5)*3*u:0;
-    const jy=(Math.random()<0.06*s)?(Math.random()-0.5)*2*u:0;
+  }else if(fx==="glitch"){
+    /* 地デジ受信不良：色はほぼそのまま、ブロックと帯で崩れる */
     ctx.save();
-    ctx.globalAlpha=0.16*s;ctx.globalCompositeOperation="lighter";
-    try{ctx.filter="hue-rotate(70deg) saturate(2.2)";}catch(e){}
-    ctx.drawImage(off,-2.5*u*s+jx,jy);
-    try{ctx.filter="hue-rotate(-70deg) saturate(2.2)";}catch(e){}
-    ctx.drawImage(off,2.5*u*s+jx,jy);
-    ctx.restore();
-    ctx.save();
-    try{ctx.filter="contrast("+(1+0.13*s).toFixed(3)+") saturate("+(1+0.28*s).toFixed(3)+") brightness("+(1+0.05*s).toFixed(3)+")";}catch(e){}
-    ctx.drawImage(off,jx,jy);
-    ctx.restore();
-    drawGlow(0.10*s,null);
-    ctx.save();ctx.globalAlpha=s;ctx.fillStyle=interPat;ctx.fillRect(0,0,W,H);ctx.restore();
-    drawGrain(coarseGrain,0.13*s);
-    if(Math.random()<0.05*s){
-      ctx.fillStyle="rgba(255,255,255,0.10)";
-      ctx.fillRect(0,Math.random()*H,W,2);
-    }
-    drawVignette(0.42,0.80,"rgba(0,0,24,"+(0.18*s).toFixed(3)+")");
-  }else if(fx==="shake"){
-    shakeTransform(t,s,1.6);
-    /* 動きの残像をうっすら重ねる */
-    ctx.save();
-    ctx.globalAlpha=0.18*s;
-    ctx.drawImage(off,Math.sin(t*4.3)*3*u*s,Math.cos(t*5.1)*3*u*s);
-    ctx.restore();
-    ctx.save();
-    try{ctx.filter="saturate("+(1+0.06*s).toFixed(3)+") brightness("+(1+0.02*s).toFixed(3)+")";}catch(e){}
+    try{ctx.filter="saturate("+(1+0.10*s).toFixed(3)+") contrast("+(1+0.06*s).toFixed(3)+")";}catch(e){}
     ctx.drawImage(off,0,0);
     ctx.restore();
+    drawGlitchBlocks(s,t);
+    /* たまに画面下部が固まったように引き伸ばされる */
+    if(Math.random()<0.16*s){
+      const y=H*(0.55+Math.random()*0.4);
+      ctx.drawImage(off,0,y,W,3,0,y,W,H-y);
+    }
+    drawGrain(coarseGrain,0.05*s);
   }else if(fx==="photo"){
     ctx.save();
     try{ctx.filter="sepia("+(0.28*s).toFixed(3)+") saturate("+(1-0.22*s).toFixed(3)+") contrast("+(1-0.09*s).toFixed(3)+") brightness("+(1+0.04*s).toFixed(3)+")";}catch(e){}
@@ -553,6 +655,8 @@ function loadFile(file){
   baseName=(file.name||"miyu-filter").replace(/\.[^.]+$/,"")||"miyu-filter";
   $("note").textContent="";
   $("dl").style.display="none";
+  $("zoomhint").style.display="block";
+  if(dateOn)syncDateInput();
   if(isVideo){
     kind="video";img=null;
     vid.pause();
@@ -612,10 +716,47 @@ document.querySelectorAll("[data-fx]").forEach(b=>{
 $("strength").addEventListener("input",e=>{
   $("strval").textContent=e.target.value+"%";
 });
+$("shaketoggle").addEventListener("click",()=>{
+  shakeOn=!shakeOn;
+  $("shaketoggle").textContent="手持ち風 "+(shakeOn?"ON":"OFF");
+  $("shaketoggle").classList.toggle("sel",shakeOn);
+});
+function syncDateInput(){
+  const d=fileDate||new Date();
+  const v=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  $("dateinput").value=v;
+}
 $("datestamp").addEventListener("click",()=>{
   dateOn=!dateOn;
   $("datestamp").textContent="日付表示 "+(dateOn?"ON":"OFF");
   $("datestamp").classList.toggle("sel",dateOn);
+  $("daterow").style.display=dateOn?"flex":"none";
+  if(dateOn)syncDateInput();
+});
+$("dateinput").addEventListener("change",e=>{
+  const v=e.target.value;
+  if(!v)return;
+  const parts=v.split("-").map(Number);
+  if(parts.length===3&&parts[0]>0){
+    fileDate=new Date(parts[0],parts[1]-1,parts[2],12,0,0);
+  }
+});
+/* プレビュー拡大 */
+const stageEl=$("stage");
+function setZoom(on){
+  stageEl.classList.toggle("zoomed",on);
+  document.body.style.overflow=on?"hidden":"";
+}
+cv.addEventListener("click",()=>{
+  if(!hasFile)return;
+  setZoom(!stageEl.classList.contains("zoomed"));
+});
+$("zoomclose").addEventListener("click",e=>{
+  e.stopPropagation();
+  setZoom(false);
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape")setZoom(false);
 });
 const compareBtn=$("compare");
 ["pointerdown"].forEach(ev=>compareBtn.addEventListener(ev,e=>{e.preventDefault();compareOn=true;}));
