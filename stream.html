@@ -160,7 +160,7 @@
   <span class="ctl"><label><input id="commenttoggle" type="checkbox" checked> 自動コメント</label></span>
   <div id="status"><b>「配信スタート」</b>を押すとマイクの許可を求められます。許可すると、話し声に合わせてみゆの口が動きます♪ マイクの音はこのページの中だけで使われて、どこにも送られません。</div>
 </div>
-<p class="note">※ コメントと視聴者数は、配信者気分を味わうための自動シミュレーションです。背景は<a href="stream-bg.html?help=1" style="color:#ffd7ea">ゆめかわ配信背景</a>で、時間帯で空の色が変わります。マイクが使えない環境では「声のテスト」ボタンを押している間、口が動きます。</p>
+<p class="note">※ コメントと視聴者数は、配信者気分を味わうための自動シミュレーションです。話すと少し遅れてコメントが増えて、静かなときはポツポツになります。声の大きさでもコメントが変わりますよ。背景は<a href="stream-bg.html?help=1" style="color:#ffd7ea">ゆめかわ配信背景</a>で、時間帯で空の色が変わります。マイクが使えない環境では「声のテスト」ボタンを押している間、口が動きます。</p>
 
 <script>
 "use strict";
@@ -182,7 +182,11 @@ let level = 0;          // なめらかにした音量 0..1
 let mouthOpen = false;
 let blinking = false;
 let testHeld = false;
-let speakingSince = 0, lastVoiceComment = 0;
+let speakingSince = 0, lastVoiceAt = 0, lastFrameAt = 0;
+let speakingMs = 0;        // 前回のコメント増加から、声が出ていた合計時間
+let pendingPeak = 0;       // 今の発話での音量ピーク（声の大きさ判定用）
+let lastBurstAt = -10000, burstTimer = null, burstTimers = [];
+let lastSilenceComment = 0;
 
 function threshold() { return 0.16 - ($("sens").value / 100) * 0.13; } // 感度が高いほど小さい声で開く
 
@@ -221,14 +225,23 @@ function frame() {
   wrap.style.transform = `translateY(${(-bounce * 26) + idle * 100}px) scale(${1 + bounce * 0.35})`;
   $("meterfill").style.width = Math.min(level * 420, 100) + "%";
 
-  // しばらく話し続けたら、たまに声へのリアクションコメント
+  // 声を検出したら、少し遅れてコメントがたくさん来る
   const now = performance.now();
+  const dt = lastFrameAt ? Math.min(now - lastFrameAt, 100) : 16;
+  lastFrameAt = now;
   if (mouthOpen) {
     if (!speakingSince) speakingSince = now;
-    if (now - speakingSince > 2600 && now - lastVoiceComment > 14000 && live) {
-      lastVoiceComment = now; speakingSince = now;
-      addComment(pick(VOICE_COMMENTS), false, true);
-      burstHearts(3);
+    lastVoiceAt = now;
+    speakingMs += dt;
+    pendingPeak = Math.max(pendingPeak, level);
+    // 0.4秒くらい声が出たら発話とみなして、0.65〜1.25秒後にコメント増加を予約
+    if (live && speakingMs > 400 && now - lastBurstAt > 4200 && !burstTimer) {
+      speakingMs = 0;
+      lastBurstAt = now;
+      burstTimer = setTimeout(() => {
+        burstTimer = null;
+        if (live) fireCommentBurst();
+      }, 650 + Math.random() * 600);
     }
   } else speakingSince = 0;
 
@@ -252,7 +265,7 @@ $("startbtn").addEventListener("click", async () => {
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 1024;
     src.connect(analyser);
-    $("status").innerHTML = "<b>配信中です♪</b> マイクに向かって話してみてね。感度はスライダーで調整できます。";
+    $("status").innerHTML = "<b>配信中です♪</b> マイクに向かって話してみてね。話すと、少し遅れてコメントが増えます。感度はスライダーで調整できます。";
   } catch (e) {
     analyser = null;
     $("status").innerHTML = "マイクが使えませんでした（許可されなかったか、対応していない環境です）。<b>「声のテスト」</b>ボタンを押している間、口が動きます。コメントはそのまま流れます♪";
@@ -263,6 +276,7 @@ $("startbtn").addEventListener("click", async () => {
 function startLive() {
   live = true;
   startedAt = Date.now();
+  lastVoiceAt = performance.now(); speakingMs = 0; pendingPeak = 0; lastBurstAt = performance.now() - 10000;
   viewers = 12 + Math.floor(Math.random() * 30);
   $("livebadge").classList.remove("off");
   $("startbtn").textContent = "■ 配信ストップ";
@@ -270,7 +284,11 @@ function startLive() {
     const s = Math.floor((Date.now() - startedAt) / 1000);
     $("timer").textContent =
       String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
-    viewers = Math.max(3, viewers + Math.floor(Math.random() * 11) - 4);
+    // 話していると少し増えやすく、静かだと少し減りやすい
+    const drift = performance.now() - lastVoiceAt < 6000
+      ? Math.floor(Math.random() * 9) - 2
+      : Math.floor(Math.random() * 7) - 4;
+    viewers = Math.max(3, viewers + drift);
     $("viewers").textContent = "👀 " + viewers;
   }, 1000);
   $("viewers").textContent = "👀 " + viewers;
@@ -280,6 +298,8 @@ function startLive() {
 function stopLive() {
   live = false;
   clearInterval(timerId); clearTimeout(commentTimer);
+  clearTimeout(burstTimer); burstTimer = null;
+  burstTimers.forEach(clearTimeout); burstTimers = [];
   $("livebadge").classList.add("off");
   $("startbtn").textContent = "🎙 配信スタート";
   addComment("おつかれさまでした！またね〜", false, true);
@@ -324,8 +344,45 @@ const SUPER_COMMENTS = [
 const VOICE_COMMENTS = [
   "声かわいい！","いい声〜","聞き取りやすい","話し方すき","声に癒される",
   "もっと話して〜","うんうん、聞いてるよ","その話くわしく！",
+  "うんうん","わかるわかる","それでそれで？","続き気になる","888888",
+  "パチパチパチ","いいねいいね","ほんとそれ","なるほどね〜","おもしろい",
+];
+// 声が小さいとき（あるある）
+const QUIET_COMMENTS = [
+  "声小さいかも？","もうちょっと声大きく〜","マイクに近づいてみて",
+  "聞こえるけど小さいよ","音量上げて聞いてる","ひそひそ声だ",
+  "耳を澄ましてる","ささやき配信？","ボリューム最大にした",
+  "もう少し大きくても大丈夫だよ","小さいけど聞こえてるよ〜",
+];
+// 声が大きいとき（あるある）
+const LOUD_COMMENTS = [
+  "声でかいw","音量注意！","びっくりした！","元気だね！","テンション高い！",
+  "耳がびっくりしてる","声量すごい","勢いある〜","迫力ある！",
+  "マイク割れてない？大丈夫？","今日は元気いっぱいだね",
+];
+// しばらく静かなとき
+const SILENCE_COMMENTS = [
+  "寝ちゃった？","声聞こえないよ〜","マイク入ってる？","コメント読んでる？",
+  "考え中かな","まったりタイム","お茶飲んでる？","待ってるよ〜",
+  "静かだね……","何か話して〜",
+];
+// 静かなときにポツポツ来る、声に触れないコメント
+const IDLE_COMMENTS = [
+  "背景きれい〜","ゆめかわだ……","時計ついてるの便利","鳩時計かわいい",
+  "癒される……","この空の色すき","星きらきらしてる","雲ながれてる",
+  "お茶いれてきた","おやつ食べながら見るね","まったり枠だ","リボン似合ってる",
+  "懐かしい気持ちになる","作業用にちょうどいい","寝落ちしそう……",
+  "鳩が出るの待ってる","ぽっぽー♪","コメント欄あたたかい","みんな優しいね",
+  "ほっこりした","無理しないでね","水分とってね","休憩もしてね","まったり見てる",
 ];
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+let lastCommentText = "";
+function pickFresh(arr) {
+  let text = pick(arr);
+  for (let i = 0; i < 4 && text === lastCommentText; i++) text = pick(arr);
+  lastCommentText = text;
+  return text;
+}
 
 function addComment(text, isSuper, force, who) {
   if (!force && !$("commenttoggle").checked) return;
@@ -357,20 +414,59 @@ function burstHearts(n) {
     setTimeout(() => h.remove(), 3200);
   }
 }
+// 発話の少しあとに、コメントがまとまって来る。声の大きさで内容と量が変わる
+function fireCommentBurst() {
+  const peak = pendingPeak;
+  pendingPeak = 0;
+  const kind = peak < 0.115 ? "quiet" : (peak > 0.27 ? "loud" : "normal");
+  const count = kind === "loud" ? 5 + Math.floor(Math.random() * 3)
+              : kind === "quiet" ? 3 + Math.floor(Math.random() * 2)
+              : 4 + Math.floor(Math.random() * 3);
+  let delay = 0;
+  for (let i = 0; i < count; i++) {
+    const first = i === 0;
+    const isSuper = !first && i === count - 1 && kind !== "quiet" && Math.random() < 0.05;
+    let pool;
+    if (isSuper) pool = SUPER_COMMENTS;
+    else if (first && kind === "quiet") pool = QUIET_COMMENTS;
+    else if (first && kind === "loud") pool = LOUD_COMMENTS;
+    else if ((kind === "quiet" || kind === "loud") && i === 1 && Math.random() < 0.55)
+      pool = kind === "quiet" ? QUIET_COMMENTS : LOUD_COMMENTS;
+    else if (first) pool = Math.random() < 0.8 ? VOICE_COMMENTS : COMMENTS;
+    else pool = Math.random() < 0.62 ? VOICE_COMMENTS : COMMENTS;
+    const text = pickFresh(pool);
+    burstTimers.push(setTimeout(() => {
+      if (!live) return;
+      addComment(text, isSuper);
+      if (isSuper) burstHearts(6);
+    }, delay));
+    delay += 220 + Math.random() * 380;
+  }
+  burstHearts(kind === "loud" ? 5 : 3);
+  viewers += Math.floor(Math.random() * 6);
+  $("viewers").textContent = "👀 " + viewers;
+}
+
+// 普段のコメント。話した直後はそこそこ、静かなときはポツポツ
 function scheduleComment(delay) {
   clearTimeout(commentTimer);
   commentTimer = setTimeout(() => {
     if (!live) return;
-    const r = Math.random();
-    if (r < 0.05) { addComment(pick(SUPER_COMMENTS), true); burstHearts(6); }
-    else if (r < 0.16) { // たまに連投でにぎやかに
-      addComment(pick(COMMENTS));
-      setTimeout(() => live && addComment(pick(COMMENTS)), 350);
-      setTimeout(() => live && addComment(pick(COMMENTS)), 700);
+    const now = performance.now();
+    const recentVoice = now - lastVoiceAt < 5000;
+    const longSilence = now - lastVoiceAt > 14000;
+    if (longSilence && now - lastSilenceComment > 28000 && Math.random() < 0.55) {
+      lastSilenceComment = now;
+      addComment(pickFresh(SILENCE_COMMENTS));
+    } else if (recentVoice && Math.random() < 0.03) {
+      addComment(pickFresh(SUPER_COMMENTS), true);
+      burstHearts(6);
+    } else {
+      addComment(pickFresh(recentVoice ? COMMENTS : IDLE_COMMENTS));
     }
-    else addComment(pick(COMMENTS));
-    if (Math.random() < 0.25) burstHearts(2);
-    scheduleComment(1700 + Math.random() * 3200);
+    if (Math.random() < 0.18) burstHearts(2);
+    scheduleComment(recentVoice ? 2200 + Math.random() * 2200
+                                : 5200 + Math.random() * 4200);
   }, delay);
 }
 </script>
