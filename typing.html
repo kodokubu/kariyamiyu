@@ -37,7 +37,7 @@
 <p>YouTubeのリンクを貼って、字幕の行を打っていくゲームです♪</p>
 <div id="bar">
  <input id="url" placeholder="YouTubeのURLを貼ってね">
- <button id="start">はじめる</button>
+ <button id="start">はじめる</button><button id="assist">⏸ 行ごとに止まる: ON</button>
 </div>
 <div id="playerWrap"><div id="player"></div></div>
 <div id="line">URLを貼って「はじめる」を押してね</div>
@@ -50,7 +50,7 @@
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 const WORKER='https://yt-captions.kodokubu.workers.dev/';
-let player=null,lines=[],idx=-1,target='',typedOk=0,typedNg=0,combo=0,maxCombo=0,cleared=0,composing=false;
+let player=null,lines=[],idx=-1,target='',typedOk=0,typedNg=0,combo=0,maxCombo=0,cleared=0,composing=false,assist=true,waiting=false;
 const $=id=>document.getElementById(id);
 function vid(u){const m=u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(u.trim())?u.trim():null)}
 function normalize(s){return s.replace(/[♪♫]/g,'').replace(/\s+/g,' ').trim()}
@@ -71,6 +71,7 @@ async function start(){
  }catch(e){$('msg').textContent='エラー: '+e}
 }
 $('start').onclick=start;
+$('assist').onclick=()=>{assist=!assist;$('assist').textContent='⏸ 行ごとに止まる: '+(assist?'ON':'OFF')};
 $('url').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
 function render(){
  if(idx<0||idx>=lines.length){return}
@@ -100,6 +101,10 @@ function renderScoreOnly(){
 setInterval(()=>{
  if(!player||!player.getCurrentTime||!lines.length)return;
  const t=player.getCurrentTime();
+ if(assist&&idx>=0&&idx<lines.length&&target&&$('input').value!==target&&t>=lines[idx].start+lines[idx].dur){
+   if(player.getPlayerState&&player.getPlayerState()===1)player.pauseVideo();
+   waiting=true;return;
+ }
  let i=-1;
  for(let k=0;k<lines.length;k++){if(t>=lines[k].start)i=k;else break}
  if(t>lines[lines.length-1].start+lines[lines.length-1].dur+2)i=lines.length;
@@ -118,6 +123,7 @@ function check(){
  }
  if(val===target){
   $('msg').textContent='クリア！♪';
+  if(waiting&&player&&player.playVideo){player.playVideo();waiting=false}
  }
  render();
 }
