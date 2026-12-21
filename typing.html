@@ -23,6 +23,7 @@
  #player{width:100%;height:100%}
  #line{font-size:clamp(20px,4.5vw,32px);min-height:1.6em;margin:18px auto 6px;max-width:820px;line-height:1.6;word-break:break-all}
  #line .done{color:#7ee787}
+ #romaji .done{color:#7ee787} #romaji .cur{background:#ff8fbf;color:#2a1030;border-radius:3px} #romaji .rest{color:#8d7fb3}
  #line .cur{background:#ff8fbf;color:#2a1030;border-radius:4px}
  #line .rest{color:#cfc4e8}
  #next{color:#8d7fb3;font-size:15px;min-height:1.4em}
@@ -41,6 +42,7 @@
 </div>
 <div id="playerWrap"><div id="player"></div></div>
 <div id="line">URLを貼って「はじめる」を押してね</div>
+<div id="romaji" style="font-size:20px;letter-spacing:2px;min-height:1.5em"></div>
 <div id="next"></div>
 <input id="input" placeholder="ここに入力" autocomplete="off" disabled>
 <div id="score"></div>
@@ -92,12 +94,56 @@ function setLine(i){
  idx=i;
  target=idx>=0&&idx<lines.length?lines[idx].text:'';
  $('input').value='';
+ setupRomaji();
  if(idx>=lines.length){$('line').textContent='おわり！おつかれさま♪';$('next').textContent='';renderScoreOnly();return}
  render();
 }
 function renderScoreOnly(){
  $('score').textContent='クリア '+cleared+' 行 ／ 最大コンボ '+maxCombo+' ／ 正確率 '+(typedOk+typedNg?Math.round(typedOk/(typedOk+typedNg)*100):100)+'%';
 }
+// --- ローマ字モード ---
+const KANA={あ:['a'],い:['i'],う:['u'],え:['e'],お:['o'],か:['ka'],き:['ki'],く:['ku'],け:['ke'],こ:['ko'],さ:['sa'],し:['shi','si'],す:['su'],せ:['se'],そ:['so'],た:['ta'],ち:['chi','ti'],つ:['tsu','tu'],て:['te'],と:['to'],な:['na'],に:['ni'],ぬ:['nu'],ね:['ne'],の:['no'],は:['ha','wa'],ひ:['hi'],ふ:['fu','hu'],へ:['he','e'],ほ:['ho'],ま:['ma'],み:['mi'],む:['mu'],め:['me'],も:['mo'],や:['ya'],ゆ:['yu'],よ:['yo'],ら:['ra'],り:['ri'],る:['ru'],れ:['re'],ろ:['ro'],わ:['wa'],を:['wo','o'],ん:['n','nn'],が:['ga'],ぎ:['gi'],ぐ:['gu'],げ:['ge'],ご:['go'],ざ:['za'],じ:['ji','zi'],ず:['zu'],ぜ:['ze'],ぞ:['zo'],だ:['da'],ぢ:['di','ji'],づ:['du','zu'],で:['de'],ど:['do'],ば:['ba'],び:['bi'],ぶ:['bu'],べ:['be'],ぼ:['bo'],ぱ:['pa'],ぴ:['pi'],ぷ:['pu'],ぺ:['pe'],ぽ:['po'],ぁ:['a','xa'],ぃ:['i','xi'],ぅ:['u','xu'],ぇ:['e','xe'],ぉ:['o','xo'],ゃ:['ya','xya'],ゅ:['yu','xyu'],ょ:['yo','xyo'],ゎ:['wa'],ゐ:['i'],ゑ:['e']};
+const COMBO={きゃ:['kya'],きゅ:['kyu'],きょ:['kyo'],しゃ:['sha','sya'],しゅ:['shu','syu'],しょ:['sho','syo'],ちゃ:['cha','tya','cya'],ちゅ:['chu','tyu','cyu'],ちょ:['cho','tyo','cyo'],にゃ:['nya'],にゅ:['nyu'],にょ:['nyo'],ひゃ:['hya'],ひゅ:['hyu'],ひょ:['hyo'],みゃ:['mya'],みゅ:['myu'],みょ:['myo'],りゃ:['rya'],りゅ:['ryu'],りょ:['ryo'],ぎゃ:['gya'],ぎゅ:['gyu'],ぎょ:['gyo'],じゃ:['ja','jya','zya'],じゅ:['ju','jyu','zyu'],じょ:['jo','jyo','zyo'],ぢゃ:['dya','ja'],ぢゅ:['dyu','ju'],ぢょ:['dyo','jo'],びゃ:['bya'],びゅ:['byu'],びょ:['byo'],ぴゃ:['pya'],ぴゅ:['pyu'],ぴょ:['pyo'],ふぁ:['fa'],ふぃ:['fi'],ふぇ:['fe'],ふぉ:['fo'],うぃ:['wi'],うぇ:['we'],うぉ:['wo'],ゔぁ:['va'],ゔぃ:['vi'],ゔ:['vu'],ゔぇ:['ve'],ゔぉ:['vo'],てぃ:['ti'],でぃ:['di'],とぅ:['tu'],どぅ:['du'],しぇ:['she','sye'],ちぇ:['che','tye'],じぇ:['je','jye','zye']};
+function toHira(s){return s.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60))}
+function parseUnits(text){
+ const s=toHira(text);const units=[];let i=0;
+ while(i<s.length){
+  const c=s[i];
+  if(c==='っ'){
+   const nxt=s.slice(i+1,i+3),n1=s[i+1];
+   const opts=(COMBO[nxt]||KANA[n1]||[''])[0];
+   units.push({kana:c,opts:[opts[0]||'x']});i++;continue;
+  }
+  if(c==='ー'){const prev=units[units.length-1];const v=prev?prev.opts[0].slice(-1):'';units.push({kana:c,opts:[v,'-']});i++;continue}
+  const two=s.slice(i,i+2);
+  if(COMBO[two]){units.push({kana:two,opts:COMBO[two]});i+=2;continue}
+  if(KANA[c]){units.push({kana:c,opts:KANA[c]});i++;continue}
+  if(/[a-z0-9 ]/i.test(c)){units.push({kana:c,opts:[c.toLowerCase()]});i++;continue}
+  if('、。！？!?・…'.includes(c)){units.push({kana:c,opts:['']});i++;continue}
+  return null; // 漢字など変換できない文字
+ }
+ return units;
+}
+let units=null,upos=0,ubuf='';
+function setupRomaji(){
+ units=parseUnits(target);upos=0;ubuf='';
+ while(units&&upos<units.length&&units[upos].opts[0]==='')upos++;
+ renderRomaji();
+}
+function romajiDone(){return units&&upos>=units.length}
+function renderRomaji(){
+ const el=$('romaji');
+ if(!units){el.textContent=target?'（漢字の行は変換して入力してね）':'';return}
+ let html='';
+ units.forEach((u,i)=>{
+  const r=u.opts[0];
+  if(i<upos)html+='<span class="done">'+r+'</span>';
+  else if(i===upos)html+='<span class="cur">'+(ubuf?ubuf:'')+'</span><span class="rest">'+r.slice(ubuf.length)+'</span>';
+  else html+='<span class="rest">'+r+'</span>';
+ });
+ el.innerHTML=html;
+}
+
 setInterval(()=>{
  if(!player||!player.getCurrentTime||!lines.length)return;
  const t=player.getCurrentTime();
@@ -110,6 +156,23 @@ setInterval(()=>{
  if(t>lines[lines.length-1].start+lines[lines.length-1].dur+2)i=lines.length;
  setLine(i);
 },200);
+$('input').addEventListener('keydown',e=>{
+ if(!units||e.key.length!==1||e.metaKey||e.ctrlKey)return;
+ e.preventDefault();
+ const ch=e.key.toLowerCase();
+ const u=units[upos];if(!u)return;
+ const cand=u.opts.filter(o=>o.startsWith(ubuf+ch));
+ if(cand.length){
+  ubuf+=ch;typedOk++;
+  if(cand.some(o=>o===ubuf)){upos++;ubuf='';while(upos<units.length&&units[upos].opts[0]==='')upos++}
+ }else typedNg++;
+ if(romajiDone()){
+  $('input').value=target;
+  $('msg').textContent='クリア！♪';
+  if(waiting&&player&&player.playVideo){player.playVideo();waiting=false}
+ }
+ renderRomaji();render();
+});
 $('input').addEventListener('compositionstart',()=>composing=true);
 $('input').addEventListener('compositionend',()=>{composing=false;check()});
 $('input').addEventListener('input',()=>{if(!composing)check()});
