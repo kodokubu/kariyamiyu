@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>プロジェクションマッピング×レーザー｜刈谷みゆ</title>
+<meta name="description" content="夜の写真にプロジェクションマッピング風の模様とレーザーとスモークを重ねて遊べます。刈谷みゆのホムペ内コンテンツ。">
+<link rel="canonical" href="https://kariyamiyu.pages.dev/mapping">
+<meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ">
+<meta property="og:title" content="プロジェクションマッピング×レーザー">
+<meta property="og:description" content="夜の写真にプロジェクションマッピング風の模様とレーザーとスモークを重ねて遊べます。">
+<meta property="og:url" content="https://kariyamiyu.pages.dev/mapping">
+<meta property="og:image" content="https://kariyamiyu.pages.dev/ogp/mapping.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kariyamiyu.pages.dev/ogp/mapping.jpg">
+<style>
+ html,body{margin:0;padding:0;background:#000;height:100%}
+ body{font-family:sans-serif;overflow:hidden;color:#eee}
+ #stage{position:relative;width:100vw;height:100dvh;background:#000}
+ canvas{display:block;width:100%;height:100%}
+ #panel{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:8px 12px;border-radius:999px;background:rgba(0,0,0,.55);font-size:13px;backdrop-filter:blur(6px);transition:opacity .6s;user-select:none}
+ body.idle #panel,body.idle #backlink,body.idle #sharelink{opacity:.15}
+ #backlink{position:absolute;left:12px;top:12px;z-index:2;padding:8px 12px;border-radius:999px;background:rgba(0,0,0,.55);color:#eee;font-size:13px;text-decoration:none;transition:opacity .6s}
+ #panel button,#panel select{appearance:none;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#eee;font-size:13px;padding:0 12px;min-height:40px;border-radius:999px;cursor:pointer}
+ #panel select option{color:#111}
+ #panel button[aria-pressed="true"]{background:#eee;color:#111}
+ #panel input[type=range]{width:90px;accent-color:#eee}
+ .label{opacity:.75}
+</style>
+</head>
+<body>
+<div id="stage">
+ <canvas id="c" width="1280" height="720"></canvas>
+ <a id="backlink" href="./">← ホムペ</a>
+ <a id="sharelink" href="https://x.com/intent/tweet?text=%E3%83%97%E3%83%AD%E3%82%B8%E3%82%A7%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3%E3%83%9E%E3%83%83%E3%83%94%E3%83%B3%E3%82%B0%C3%97%E3%83%AC%E3%83%BC%E3%82%B6%E3%83%BC%E2%99%AA%20%E5%A4%9C%E3%81%AE%E5%86%99%E7%9C%9F%E3%81%AB%E5%85%89%E3%82%92%E9%87%8D%E3%81%AD%E3%82%8B%E3%82%88%E2%98%86&amp;url=https%3A%2F%2Fkariyamiyu.pages.dev%2Fmapping" target="_blank" rel="noopener" style="position:absolute;left:112px;top:12px;z-index:3;transition:opacity .6s;display:inline-flex;align-items:center;gap:7px;background:#000;color:#fff;text-decoration:none;font-weight:bold;font-size:13px;line-height:1;padding:9px 16px;border:1px solid #333;border-radius:999px">ポストする</a>
+ <div id="panel">
+  <button id="playBtn" type="button">⏸ 一時停止</button>
+  <button id="photoBtn" type="button" title="夜の写真を選ぶと、その写真に投影します（端末内だけ）">📷 写真を選ぶ</button>
+  <input id="photoFile" type="file" accept="image/*" hidden>
+  <select id="pattern" aria-label="模様">
+   <option value="grid">格子</option><option value="dots">水玉</option>
+   <option value="waves">波</option><option value="stars">星</option>
+  </select>
+  <button id="laserBtn" type="button" aria-pressed="true">レーザー</button>
+  <button id="smokeBtn" type="button" aria-pressed="true">スモーク</button>
+  <span><label class="label" for="bpm">BPM</label>
+  <input id="bpm" type="range" min="60" max="180" value="122"> <span id="bpmVal">122</span></span>
+  <button id="saveBtn" type="button">PNG保存</button>
+  <button id="fullBtn" type="button">⛶ 全画面</button>
+ </div>
+</div>
+<script>
+"use strict";
+const W=1280,H=720,cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const bg=document.createElement('canvas');bg.width=W;bg.height=H;
+const mask=document.createElement('canvas');mask.width=W;mask.height=H;
+const pat=document.createElement('canvas');pat.width=W;pat.height=H;
+let playing=true,laser=true,smoke=true,bpm=122,start=performance.now(),pausedAt=0;
+
+function drawSample(){
+ const g=bg.getContext('2d');
+ const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#060818');sky.addColorStop(.7,'#101a3a');sky.addColorStop(1,'#1a1030');
+ g.fillStyle=sky;g.fillRect(0,0,W,H);
+ g.fillStyle='#fff';
+ for(let i=0;i<220;i++){g.globalAlpha=.3+((i*37)%70)/100;g.fillRect((i*173)%W,(i*97)%430,2,2);}
+ g.globalAlpha=1;g.fillStyle='#f5f0d8';g.beginPath();g.arc(1080,110,46,0,7);g.fill();
+ // お城のシルエット
+ g.fillStyle='#2a2f45';
+ g.fillRect(430,470,420,250);g.fillRect(500,390,280,90);g.fillRect(560,320,160,80);
+ g.fillStyle='#3a4060';
+ const roof=(x,y,w,h)=>{g.beginPath();g.moveTo(x-w/2,y);g.lineTo(x,y-h);g.lineTo(x+w/2,y);g.closePath();g.fill();};
+ roof(640,470,500,70);roof(640,390,360,64);roof(640,320,220,58);
+ g.fillStyle='#ffd98a';
+ for(let r=0;r<4;r++)for(let i=0;i<7;i++)if((r+i)%2===0)g.fillRect(480+i*52,500+r*48,16,22);
+ g.fillStyle='#141824';g.fillRect(0,660,W,60);
+ makeMask();
+}
+function makeMask(){
+ const m=mask.getContext('2d');m.drawImage(bg,0,0);
+ try{
+  const d=m.getImageData(0,0,W,H),a=d.data;
+  for(let i=0;i<a.length;i+=4){
+   const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];
+   const v=Math.max(0,Math.min(255,(lum-28)*2.4));
+   a[i]=a[i+1]=a[i+2]=255;a[i+3]=v;
+  }
+  m.putImageData(d,0,0);
+ }catch(e){/* 読めない画像は全面投影 */}
+}
+function drawPattern(t,beat){
+ const p=pat.getContext('2d');p.clearRect(0,0,W,H);
+ const hue=(t*24)%360,mode=document.getElementById('pattern').value;
+ const pulse=1-Math.min(1,(beat%1)*2);
+ if(mode==='grid'){
+  const s=64+Math.sin(beat*Math.PI)*10;
+  for(let x=0;x<W;x+=s)for(let y=0;y<H;y+=s){
+   p.fillStyle=`hsla(${(hue+x/W*160+y/H*80)%360},90%,${55+pulse*15}%,.85)`;
+   if(((x+y)/s+Math.floor(beat))%2<1)p.fillRect(x+3,y+3,s-6,s-6);
+  }
+ }else if(mode==='dots'){
+  for(let x=40;x<W;x+=72)for(let y=40;y<H;y+=72){
+   const r=14+12*Math.sin(t*3+x*.01+y*.013)+pulse*8;
+   p.fillStyle=`hsla(${(hue+x/W*200)%360},95%,65%,.9)`;
+   p.beginPath();p.arc(x,y,Math.max(3,r),0,7);p.fill();
+  }
+ }else if(mode==='waves'){
+  for(let i=0;i<9;i++){
+   p.strokeStyle=`hsla(${(hue+i*36)%360},95%,65%,.9)`;p.lineWidth=16;p.beginPath();
+   for(let x=0;x<=W;x+=16){const y=90+i*72+Math.sin(x*.012+t*2.4+i)*34;x===0?p.moveTo(x,y):p.lineTo(x,y);}
+   p.stroke();
+  }
+ }else{
+  for(let i=0;i<130;i++){
+   const x=(i*197+t*30*(1+i%3))%W,y=(i*113)%H,r=5+((i*29)%14)+pulse*5;
+   p.fillStyle=`hsla(${(hue+i*7)%360},95%,72%,.95)`;
+   p.beginPath();
+   for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,rr=k%2?r*.45:r;
+    const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;k===0?p.moveTo(px,py):p.lineTo(px,py);}
+   p.closePath();p.fill();
+  }
+ }
+ p.globalCompositeOperation='destination-in';p.drawImage(mask,0,0);
+ p.globalCompositeOperation='source-over';
+}
+function drawLaser(t,beat){
+ const origins=[[70,H],[W-70,H],[W/2,H+10]];
+ origins.forEach(([ox,oy],oi)=>{
+  for(let i=0;i<5;i++){
+   const a=-Math.PI/2+Math.sin(t*(1.1+oi*.23)+i*1.25+oi*2)*.85;
+   const x=ox+Math.cos(a)*1500,y=oy+Math.sin(a)*1500;
+   const hue=(t*70+i*55+oi*120)%360;
+   ctx.strokeStyle=`hsla(${hue},100%,65%,.16)`;ctx.lineWidth=9;
+   ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(x,y);ctx.stroke();
+   ctx.strokeStyle=`hsla(${hue},100%,82%,.9)`;ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(x,y);ctx.stroke();
+  }
+ });
+}
+function drawSmoke(t){
+ for(let i=0;i<26;i++){
+  const x=((i*211+t*22*(1+i%4))%(W+320))-160;
+  const y=H-70-((i*67)%190)+Math.sin(t*.7+i)*16;
+  const r=90+((i*53)%130);
+  const gr=ctx.createRadialGradient(x,y,0,x,y,r);
+  gr.addColorStop(0,'rgba(220,225,255,.10)');gr.addColorStop(1,'rgba(220,225,255,0)');
+  ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+ }
+}
+function frame(now){
+ const t=playing?(now-start)/1000:pausedAt;
+ const beat=t*bpm/60;
+ ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+ ctx.drawImage(bg,0,0);
+ ctx.fillStyle='rgba(0,0,10,.35)';ctx.fillRect(0,0,W,H);
+ drawPattern(t,beat);
+ ctx.globalCompositeOperation='screen';ctx.globalAlpha=.88;ctx.drawImage(pat,0,0);
+ ctx.globalAlpha=1;
+ if(smoke)drawSmoke(t);
+ if(laser)drawLaser(t,beat);
+ ctx.globalCompositeOperation='source-over';
+ requestAnimationFrame(frame);
+}
+drawSample();requestAnimationFrame(frame);
+
+const $=id=>document.getElementById(id);
+$('playBtn').onclick=()=>{
+ if(playing){pausedAt=(performance.now()-start)/1000;playing=false;$('playBtn').textContent='▶ 再生';}
+ else{start=performance.now()-pausedAt*1000;playing=true;$('playBtn').textContent='⏸ 一時停止';}
+};
+$('photoBtn').onclick=()=>$('photoFile').click();
+$('photoFile').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ const img=new Image();
+ img.onload=()=>{
+  const g=bg.getContext('2d'),s=Math.max(W/img.width,H/img.height);
+  g.fillStyle='#000';g.fillRect(0,0,W,H);
+  g.drawImage(img,(W-img.width*s)/2,(H-img.height*s)/2,img.width*s,img.height*s);
+  makeMask();URL.revokeObjectURL(img.src);
+ };
+ img.src=URL.createObjectURL(f);
+};
+$('laserBtn').onclick=e=>{laser=!laser;e.target.setAttribute('aria-pressed',laser);};
+$('smokeBtn').onclick=e=>{smoke=!smoke;e.target.setAttribute('aria-pressed',smoke);};
+$('bpm').oninput=e=>{bpm=+e.target.value;$('bpmVal').textContent=bpm;};
+$('saveBtn').onclick=()=>{
+ const a=document.createElement('a');a.download='mapping-laser.png';a.href=cv.toDataURL('image/png');a.click();
+};
+$('fullBtn').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();};
+let idleTimer;
+const wake=()=>{document.body.classList.remove('idle');clearTimeout(idleTimer);
+ idleTimer=setTimeout(()=>document.body.classList.add('idle'),3500);};
+addEventListener('pointermove',wake);addEventListener('pointerdown',wake);wake();
+</script>
+</body>
+</html>
