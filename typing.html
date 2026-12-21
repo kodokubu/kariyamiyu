@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>字幕タイピングゲーム｜刈谷みゆ</title>
+<meta name="description" content="YouTubeのリンクを貼るだけで、字幕に合わせてタイピングできるゲームです。刈谷みゆのホムペ内コンテンツ。">
+<link rel="canonical" href="https://kariyamiyu.pages.dev/typing">
+<meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ">
+<meta property="og:title" content="字幕タイピングゲーム｜刈谷みゆ">
+<meta property="og:description" content="YouTubeのリンクを貼るだけで、字幕に合わせてタイピングできるゲームです。">
+<meta property="og:url" content="https://kariyamiyu.pages.dev/typing">
+<meta property="og:image" content="https://kariyamiyu.pages.dev/ogp/typing.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kariyamiyu.pages.dev/ogp/typing.jpg">
+<style>
+ body{margin:0;background:#14101c;color:#f2ecff;font-family:sans-serif;text-align:center;padding:20px 14px 60px}
+ h1{font-size:22px;color:#ffb7d9}
+ a{color:#9fd8ff}
+ #bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+ #url{width:min(88vw,520px);padding:11px 16px;border-radius:999px;border:1px solid #6a5a8a;background:#241b36;color:#fff;font-size:14px}
+ button{background:#ff8fbf;border:0;border-radius:999px;padding:11px 22px;font-size:14px;cursor:pointer;color:#2a1030;font-weight:bold}
+ button:hover{background:#ffb7d9}
+ #playerWrap{width:min(92vw,720px);margin:10px auto;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden}
+ #player{width:100%;height:100%}
+ #line{font-size:clamp(20px,4.5vw,32px);min-height:1.6em;margin:18px auto 6px;max-width:820px;line-height:1.6;word-break:break-all}
+ #line .done{color:#7ee787}
+ #line .cur{background:#ff8fbf;color:#2a1030;border-radius:4px}
+ #line .rest{color:#cfc4e8}
+ #next{color:#8d7fb3;font-size:15px;min-height:1.4em}
+ #input{width:min(88vw,560px);padding:13px 18px;border-radius:999px;border:2px solid #6a5a8a;background:#241b36;color:#fff;font-size:18px;text-align:center;margin-top:14px;outline:none}
+ #input:focus{border-color:#ff8fbf}
+ #score{margin-top:14px;color:#ffd479;font-size:16px}
+ #msg{color:#ffb7d9;min-height:1.4em;margin-top:8px}
+ .note{color:#8d7fb3;font-size:13px;max-width:640px;margin:18px auto;line-height:1.8}
+</style></head><body>
+<p style="text-align:left"><a href="index.html">← ホムペへ戻る</a></p>
+<h1>⌨️ 字幕タイピングゲーム</h1>
+<p>YouTubeのリンクを貼って、字幕の行を打っていくゲームです♪</p>
+<div id="bar">
+ <input id="url" placeholder="YouTubeのURLを貼ってね">
+ <button id="start">はじめる</button>
+</div>
+<div id="playerWrap"><div id="player"></div></div>
+<div id="line">URLを貼って「はじめる」を押してね</div>
+<div id="next"></div>
+<input id="input" placeholder="ここに入力" autocomplete="off" disabled>
+<div id="score"></div>
+<div id="msg"></div>
+<p class="note">字幕のある動画で遊べます。行が切り替わる前に打ち終わるとコンボが伸びます。<br>
+日本語の字幕はそのまま入力、英語の字幕はそのままタイプしてください。</p>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const WORKER='https://yt-captions.kodokubu.workers.dev/';
+let player=null,lines=[],idx=-1,target='',typedOk=0,typedNg=0,combo=0,maxCombo=0,cleared=0,composing=false;
+const $=id=>document.getElementById(id);
+function vid(u){const m=u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(u.trim())?u.trim():null)}
+function normalize(s){return s.replace(/[♪♫]/g,'').replace(/\s+/g,' ').trim()}
+async function start(){
+ const id=vid($('url').value);
+ if(!id){$('msg').textContent='URLが読み取れなかったよ';return}
+ $('msg').textContent='字幕を取ってきています…';
+ try{
+  const r=await fetch(WORKER+'?v='+id+'&lang=ja');
+  const j=await r.json();
+  if(j.error||!j.lines||!j.lines.length){$('msg').textContent='この動画の字幕が取れなかったよ（字幕なしの動画かも）';return}
+  lines=j.lines.map(l=>({...l,text:normalize(l.text)})).filter(l=>l.text);
+  idx=-1;typedOk=0;typedNg=0;combo=0;maxCombo=0;cleared=0;
+  $('msg').textContent='字幕 '+lines.length+' 行、取得できました♪ 再生してね';
+  $('input').disabled=false;$('input').value='';$('input').focus();
+  if(player&&player.loadVideoById){player.loadVideoById(id)}
+  else{player=new YT.Player('player',{videoId:id,playerVars:{rel:0,playsinline:1}})}
+ }catch(e){$('msg').textContent='エラー: '+e}
+}
+$('start').onclick=start;
+$('url').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
+function render(){
+ if(idx<0||idx>=lines.length){return}
+ const val=$('input').value;
+ let html='';
+ for(let i=0;i<target.length;i++){
+  const cls=i<val.length?(val[i]===target[i]?'done':'cur'):(i===val.length?'cur':'rest');
+  html+='<span class="'+cls+'">'+target[i].replace(/</g,'&lt;')+'</span>';
+ }
+ $('line').innerHTML=html||target;
+ $('next').textContent=lines[idx+1]?('次: '+lines[idx+1].text):'';
+ $('score').textContent='クリア '+cleared+' 行 ／ コンボ '+combo+'（最大 '+maxCombo+'）／ 正確率 '+(typedOk+typedNg?Math.round(typedOk/(typedOk+typedNg)*100):100)+'%';
+}
+function setLine(i){
+ if(i===idx)return;
+ if(idx>=0&&$('input').value===target&&target){cleared++;combo++;maxCombo=Math.max(maxCombo,combo)}
+ else if(idx>=0&&target){combo=0}
+ idx=i;
+ target=idx>=0&&idx<lines.length?lines[idx].text:'';
+ $('input').value='';
+ if(idx>=lines.length){$('line').textContent='おわり！おつかれさま♪';$('next').textContent='';renderScoreOnly();return}
+ render();
+}
+function renderScoreOnly(){
+ $('score').textContent='クリア '+cleared+' 行 ／ 最大コンボ '+maxCombo+' ／ 正確率 '+(typedOk+typedNg?Math.round(typedOk/(typedOk+typedNg)*100):100)+'%';
+}
+setInterval(()=>{
+ if(!player||!player.getCurrentTime||!lines.length)return;
+ const t=player.getCurrentTime();
+ let i=-1;
+ for(let k=0;k<lines.length;k++){if(t>=lines[k].start)i=k;else break}
+ if(t>lines[lines.length-1].start+lines[lines.length-1].dur+2)i=lines.length;
+ setLine(i);
+},200);
+$('input').addEventListener('compositionstart',()=>composing=true);
+$('input').addEventListener('compositionend',()=>{composing=false;check()});
+$('input').addEventListener('input',()=>{if(!composing)check()});
+function check(){
+ const val=$('input').value;
+ if(!target)return;
+ // count correctness of the newest char
+ if(val.length>0){
+  const i=val.length-1;
+  if(i<target.length){if(val[i]===target[i])typedOk++;else typedNg++}
+ }
+ if(val===target){
+  $('msg').textContent='クリア！♪';
+ }
+ render();
+}
+</script></body></html>
