@@ -30,6 +30,11 @@ label{cursor:pointer}
 #status{min-height:1.6em}
 .modeBtn.on{background:#ff7eb6;color:#1a0d14;border-color:#ff7eb6;font-weight:bold}
 a.dl{color:#ff7eb6}
+.waveBtns{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
+.waveBtns #export{margin-left:auto}
+.waveBtns #dlArea{flex-basis:100%;text-align:right}
+.fadeRow input[type=number]{width:64px}
+.fadeRow .sep{color:#9aa0ae}
 footer{max-width:860px;margin:0 auto;padding:0 16px 30px;color:#9aa0ae;font-size:12px}
 footer a{color:#9aa0ae}
 </style></head>
@@ -46,6 +51,13 @@ footer a{color:#9aa0ae}
 <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac">
 <p class="muted" id="fileInfo">mp3 / wav など。ファイルはブラウザの中だけで処理します（サーバーに送りません）。</p>
 <div id="waveWrap"><canvas id="wave"></canvas></div>
+<div class="waveBtns">
+<button class="big" id="play" disabled>▶ プレビュー再生</button>
+<button id="stop" disabled>■ 止める</button>
+<span class="muted" id="pos"></span>
+<button class="big" id="export" disabled>WAVで保存</button>
+<span id="dlArea"></span>
+</div>
 <p class="muted">波形をドラッグすると範囲を選べます。ピンクの線（頭・終わり）もドラッグできます。</p>
 <p id="status" class="muted"></p>
 </div>
@@ -76,28 +88,15 @@ footer a{color:#9aa0ae}
 
 <div class="card">
 <h2><span class="num">3</span>フェード</h2>
-<div class="row">
-<label><input type="checkbox" id="fadeInOn" checked> フェードイン</label>
+<div class="row fadeRow">
+<span>フェード</span>
+<label><input type="checkbox" id="fadeInOn" checked> イン</label>
 <input type="number" id="fadeInSec" min="0" step="0.1" value="1"> 秒
-</div>
-<div class="row">
-<label><input type="checkbox" id="fadeOutOn" checked> フェードアウト</label>
+<span class="sep">／</span>
+<label><input type="checkbox" id="fadeOutOn" checked> アウト</label>
 <input type="number" id="fadeOutSec" min="0" step="0.1" value="1"> 秒
 </div>
 <p class="muted">フェードは切り出した範囲の頭と終わりにかかります。範囲より長い秒数は自動で縮めます。</p>
-</div>
-
-<div class="card">
-<h2><span class="num">4</span>聞いて、保存する</h2>
-<div class="row">
-<button class="big" id="play" disabled>▶ プレビュー再生</button>
-<button id="stop" disabled>■ 止める</button>
-<span class="muted" id="pos"></span>
-</div>
-<div class="row">
-<button class="big" id="export" disabled>WAVで保存する</button>
-<span id="dlArea"></span>
-</div>
 <p class="muted">どなたでも自由に使ってね♪ 作ったものはSNSなどに載せてもOKです。よかったらホムペも一緒に紹介してね☆</p>
 </div>
 </main>
