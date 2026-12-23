@@ -21,6 +21,7 @@ main{max-width:980px;margin:0 auto;padding:12px 16px 40px;display:grid;grid-temp
 #zoomclose{display:none;position:absolute;top:14px;right:16px;z-index:61;width:44px;height:44px;border-radius:50%;font-size:18px;line-height:1}
 #stage.zoomed #zoomclose{display:block}
 #zoomhint{color:#9aa0ae;font-size:12px;margin:6px auto 0}
+input[type=number]{background:#14151a;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8px;padding:7px 10px;font-family:inherit;font-size:14px;width:90px}
 input[type=date]{background:#14151a;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8px;padding:7px 10px;font-family:inherit;font-size:14px;color-scheme:dark}
 #dropmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa0ae;text-align:center;padding:16px;pointer-events:none;line-height:1.9}
 .transport{display:flex;align-items:center;gap:10px;max-width:400px;margin:10px auto 0}
@@ -56,6 +57,10 @@ input[type=range]{accent-color:#ff7eb6;margin:2px 0;height:24px}
 .blink{animation:bl 1s steps(2) infinite;color:#ff7eb6;font-weight:bold}
 @keyframes bl{50%{opacity:0}}
 fieldset{border:0;margin:0;padding:0;min-width:0}
+details.tvpanel{border:1px solid #2c2f38;border-radius:10px;padding:8px 12px;margin:10px 0;background:#191b21}
+details.tvpanel summary{cursor:pointer;font-size:13px;color:#ffb9d6;padding:4px 0}
+details.tvpanel .row{margin:6px 0}
+details.tvpanel .row label{font-size:12px}
 footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size:12px}
 </style></head><body>
 <header>
@@ -108,6 +113,15 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <p class="small">どのフィルタも動画・写真の両方にかけられます。写真にかけると、ノイズや揺れはそのまま動き続けます。</p>
 <div class="row"><label>フィルタの強さ<span class="val" id="strval">70%</span></label>
 <input type="range" id="strength" min="0" max="100" step="1" value="70"></div>
+<details class="tvpanel" id="tvpanel">
+<summary>アナログテレビの細かい調整</summary>
+<p class="small">今までの見た目は「基本」が全部100%の状態です。0%でその効果だけ消えます。</p>
+<p class="grouplabel">基本</p>
+<div id="tvsliders-basic"></div>
+<p class="grouplabel">追加効果（初期値0%）</p>
+<div id="tvsliders-extra"></div>
+<div class="btnrow"><button type="button" id="tvreset">細かい調整をリセット</button></div>
+</details>
 <div class="btnrow">
 <button type="button" id="shaketoggle">手持ち風 OFF</button>
 <button type="button" id="datestamp">日付表示 OFF</button>
@@ -123,6 +137,26 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 
 <section class="card">
 <h2><span class="num">3</span>書き出し</h2>
+<div id="imgmode" style="display:none">
+<p class="grouplabel">写真の書き出し方</p>
+<div class="btnrow">
+<button type="button" id="mode-png" class="sel">PNGで保存</button>
+<button type="button" id="mode-video">動画で書き出す</button>
+</div>
+</div>
+<div class="btnrow" id="videolenrow" style="display:none;align-items:center">
+<label for="videolen" class="small">動画の長さ：</label>
+<input type="number" id="videolen" min="1" max="3600" step="1" value="10">
+<span class="small">秒（フィルタの動きが入ります）</span>
+</div>
+<p class="grouplabel">音声を付ける（任意）</p>
+<div class="btnrow" style="align-items:center">
+<button type="button" id="pickaudio">音声ファイルを選ぶ</button>
+<button type="button" id="clearaudio" style="display:none">外す</button>
+<span class="small" id="audioname">付けていません</span>
+</div>
+<input type="file" id="audiofile" accept="audio/*" hidden>
+<p class="small" id="audionote">音声を付けると、写真の動画書き出しにその音が入ります。動画の場合は元の音と差し替わります。音声を選ぶと、写真の動画の長さは音声の長さに自動で合わせます（変更もできます）。</p>
 <div class="btnrow"><button type="button" id="export" class="big" disabled>● 書き出す</button></div>
 <p class="small" id="exportnote">写真はPNGで保存できます。動画は再生しながら録るので、動画の長さぶん時間がかかります。60秒くらいまでがおすすめです。</p>
 </section>
@@ -145,6 +179,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 </main>
 <footer>刈谷みゆのホムペ ／ フィルタメーカー</footer>
 <video id="vid" playsinline webkit-playsinline preload="auto" style="display:none"></video>
+<audio id="aud" preload="auto" style="display:none"></audio>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -157,7 +192,9 @@ let kind=null; /* "video" | "image" */
 let img=null,hasFile=false,duration=0,fileDate=null,baseName="miyu-filter";
 let fx="tv",dateOn=false,compareOn=false,shakeOn=false;
 let exporting=false,recorder=null,recChunks=[],cancelled=false;
-let actx=null,recDest=null,srcNode=null;
+let actx=null,recDest=null,srcNode=null,audSrcNode=null,vidGain=null,audGain=null;
+let imgExportMode="png",audioName="",audioDuration=0,audioObjUrl=null;
+const aud=$("aud");
 let objUrl=null,dlUrl=null,dlFile=null;
 const FX_NOTES={
   tv:"走査線・横ブレ・色にじみと、画面が少し湾曲したブラウン管感",
@@ -185,6 +222,11 @@ function makePattern(w,h,fn){
 const scanPat=makePattern(4,4,pc=>{
   pc.fillStyle="rgba(20,5,25,0.20)";pc.fillRect(0,3,4,1);
   pc.fillStyle="rgba(255,255,255,0.045)";pc.fillRect(0,0,4,1);
+});
+const grillePat=makePattern(3,1,pc=>{
+  pc.fillStyle="rgba(255,40,40,0.16)";pc.fillRect(0,0,1,1);
+  pc.fillStyle="rgba(40,255,90,0.13)";pc.fillRect(1,0,1,1);
+  pc.fillStyle="rgba(60,90,255,0.16)";pc.fillRect(2,0,1,1);
 });
 const interPat=makePattern(4,3,pc=>{
   pc.fillStyle="rgba(10,10,20,0.16)";pc.fillRect(0,2,4,1);
@@ -334,6 +376,65 @@ function drawDate(){
   ctx.fillText(text,W-size*0.55,H-size*0.45);
   ctx.restore();
 }
+/* ---- アナログテレビの細かい調整 ---- */
+const TV_SLIDERS=[
+  ["scan","走査線",100,200,"basic"],["noise","ノイズ（砂嵐）",100,200,"basic"],
+  ["bleed","色にじみ",100,200,"basic"],["jitter","横ブレ",100,200,"basic"],
+  ["rolling","白い横筋",100,200,"basic"],["curve","画面の湾曲",100,200,"basic"],
+  ["glass","映り込み・周辺減光",100,200,"basic"],["color","色の濃さ",100,200,"basic"],
+  ["chroma","色収差（RGBずれ）",0,100,"extra"],["ghost","ゴースト（残像の二重映り）",0,100,"extra"],
+  ["flicker","明るさのちらつき",0,100,"extra"],["wave","横の波打ち（水平同期の乱れ）",0,100,"extra"],
+  ["satwave","彩度の揺れ",0,100,"extra"],["grille","縦ストライプ（アパーチャグリル）",0,100,"extra"],
+  ["tracking","トラッキングノイズ",0,100,"extra"]
+];
+const tvParams={};
+TV_SLIDERS.forEach(([key,,def])=>{tvParams[key]=def;});
+function tvp(key){return tvParams[key]/100;}
+function buildTvSliders(){
+  TV_SLIDERS.forEach(([key,label,def,max,group])=>{
+    const wrap=document.createElement("div");wrap.className="row";
+    const lab=document.createElement("label");
+    lab.innerHTML=label+'<span class="val" id="tvval-'+key+'">'+def+'%</span>';
+    const inp=document.createElement("input");
+    inp.type="range";inp.id="tv-"+key;inp.min="0";inp.max=String(max);inp.step="1";inp.value=String(def);
+    inp.addEventListener("input",()=>{
+      tvParams[key]=parseInt(inp.value,10);
+      $("tvval-"+key).textContent=inp.value+"%";
+    });
+    wrap.appendChild(lab);wrap.appendChild(inp);
+    $("tvsliders-"+group).appendChild(wrap);
+  });
+}
+buildTvSliders();
+$("tvreset").addEventListener("click",()=>{
+  TV_SLIDERS.forEach(([key,,def])=>{
+    tvParams[key]=def;
+    $("tv-"+key).value=String(def);
+    $("tvval-"+key).textContent=def+"%";
+  });
+});
+/* 色収差：RGBチャンネルを分けて横にずらして重ね直す */
+const tvSrc=document.createElement("canvas");
+const chanCv=document.createElement("canvas");
+function makeChromaSrc(amountPx){
+  if(tvSrc.width!==W||tvSrc.height!==H){tvSrc.width=W;tvSrc.height=H;}
+  if(chanCv.width!==W||chanCv.height!==H){chanCv.width=W;chanCv.height=H;}
+  const tc=tvSrc.getContext("2d"),cc=chanCv.getContext("2d");
+  tc.globalCompositeOperation="source-over";
+  tc.fillStyle="#000";tc.fillRect(0,0,W,H);
+  const chans=[["#ff0000",-amountPx],["#00ff00",0],["#0000ff",amountPx]];
+  for(const [col,dx] of chans){
+    cc.globalCompositeOperation="source-over";
+    cc.clearRect(0,0,W,H);
+    cc.drawImage(off,0,0);
+    cc.globalCompositeOperation="multiply";
+    cc.fillStyle=col;cc.fillRect(0,0,W,H);
+    tc.globalCompositeOperation="lighter";
+    tc.drawImage(chanCv,dx,0);
+  }
+  tc.globalCompositeOperation="source-over";
+  return tvSrc;
+}
 /* ---- 描画 ---- */
 let frame=0;
 function renderBase(){
@@ -346,16 +447,18 @@ function renderBase(){
   }
 }
 /* ブラウン管の湾曲：横帯ごとに幅を変えて、真ん中が膨らんで見えるように描く */
-function drawCurved(s,filterStr){
-  const k=0.055*s; /* 湾曲の強さ */
-  const band=Math.max(4,Math.round(H/90));
+function drawCurved(s,filterStr,src,curveMul,waveAmp,t){
+  src=src||off;
+  const k=0.055*s*(curveMul===undefined?1:curveMul); /* 湾曲の強さ */
+  const band=waveAmp?Math.max(2,Math.round(H/180)):Math.max(4,Math.round(H/90));
   ctx.save();
   if(filterStr){try{ctx.filter=filterStr;}catch(e){}}
   for(let y=0;y<H;y+=band){
     const ny=(y+band/2)/H*2-1; /* -1..1 */
     const fx2=1+k*(1-ny*ny)-k*0.55; /* 中央で広く、上下端で狭く */
     const w=W*fx2;
-    ctx.drawImage(off,0,y,W,band,(W-w)/2,y,w,band+1);
+    const wob=waveAmp?Math.sin(y*0.045-(t||0)*9)*waveAmp+Math.sin(y*0.012+(t||0)*3.1)*waveAmp*0.6:0;
+    ctx.drawImage(src,0,y,W,band,(W-w)/2+wob,y,w,band+1);
   }
   ctx.restore();
 }
@@ -387,7 +490,7 @@ function drawCRTGlass(s){
   /* 四隅を丸く落とす */
   const cr=Math.min(W,H)*0.085*(0.4+0.6*s);
   ctx.save();
-  ctx.fillStyle="rgba(5,2,10,"+(0.92*Math.min(1,s+0.15)).toFixed(3)+")";
+  ctx.fillStyle="rgba(5,2,10,"+(0.92*Math.min(1,s+0.15)*Math.min(1,s*2)).toFixed(3)+")";
   const corner=(x,y,dx,dy)=>{
     ctx.beginPath();
     ctx.moveTo(x,y);
@@ -578,33 +681,62 @@ function render(){
     return;
   }
   if(fx==="tv"){
+    const src=tvp("chroma")>0?makeChromaSrc(tvp("chroma")*14*u*(0.35+0.65*s)):off;
     ctx.save();
-    ctx.globalAlpha=0.28*s;ctx.globalCompositeOperation="lighter";
+    ctx.globalAlpha=0.28*s*tvp("bleed");ctx.globalCompositeOperation="lighter";
     try{ctx.filter="hue-rotate(90deg) saturate(2)";}catch(e){}
-    ctx.drawImage(off,-4*u*s-1,0);
+    ctx.drawImage(src,(-4*u*s-1)*tvp("bleed"),0);
     try{ctx.filter="hue-rotate(-90deg) saturate(2)";}catch(e){}
-    ctx.drawImage(off,4*u*s+1,0);
+    ctx.drawImage(src,(4*u*s+1)*tvp("bleed"),0);
     ctx.restore();
-    drawCurved(s,"saturate("+(1+0.18*s).toFixed(3)+") contrast("+(1+0.05*s).toFixed(3)+") brightness("+(1+0.03*s).toFixed(3)+")");
-    if(Math.random()<0.10*s){
+    const satWob=1+Math.sin(t*2.3)*0.28*s*tvp("satwave");
+    const flick=1+(Math.random()-0.5)*0.14*s*tvp("flicker");
+    drawCurved(s,"saturate("+((1+0.18*s*tvp("color"))*satWob).toFixed(3)+") contrast("+(1+0.05*s*tvp("color")).toFixed(3)+") brightness("+((1+0.03*s*tvp("color"))*flick).toFixed(3)+")",src,tvp("curve"),tvp("wave")*10*u*s,t);
+    if(tvp("ghost")>0){
+      ctx.save();
+      ctx.globalCompositeOperation="screen";
+      ctx.globalAlpha=0.30*s*tvp("ghost");
+      ctx.drawImage(src,W*0.022+6*u,0);
+      ctx.globalAlpha=0.14*s*tvp("ghost");
+      ctx.drawImage(src,W*0.045+12*u,0);
+      ctx.restore();
+    }
+    if(Math.random()<Math.min(0.9,0.10*s*tvp("jitter"))){
       const bands=1+Math.floor(Math.random()*3);
       for(let i=0;i<bands;i++){
         const y=Math.random()*H,h=8+Math.random()*36;
-        const dx=(Math.random()-0.5)*36*u*s;
-        ctx.drawImage(off,0,y,W,h,dx,y,W,h);
+        const dx=(Math.random()-0.5)*36*u*s*tvp("jitter");
+        ctx.drawImage(src,0,y,W,h,dx,y,W,h);
       }
     }
     const ty=((frame*2.2)%(H+240))-120;
     const g=ctx.createLinearGradient(0,ty-50,0,ty+50);
     g.addColorStop(0,"rgba(255,255,255,0)");
-    g.addColorStop(0.5,"rgba(255,255,255,"+(0.07*s).toFixed(3)+")");
+    g.addColorStop(0.5,"rgba(255,255,255,"+(0.07*s*tvp("rolling")).toFixed(3)+")");
     g.addColorStop(1,"rgba(255,255,255,0)");
     ctx.fillStyle=g;ctx.fillRect(0,ty-50,W,100);
-    ctx.save();ctx.globalAlpha=s;ctx.fillStyle=scanPat;ctx.fillRect(0,0,W,H);ctx.restore();
-    drawCRTGlass(s);
+    if(tvp("tracking")>0){
+      const by=((frame*3.1)%(H+260))-130,bh=34+46*tvp("tracking");
+      ctx.save();
+      ctx.globalAlpha=0.55*s*tvp("tracking");
+      ctx.drawImage(src,0,clamp(by,0,H-2),W,2,(Math.random()-0.5)*22*u,by,W,bh);
+      ctx.fillStyle="rgba(255,255,255,0.8)";
+      for(let i=0;i<260*tvp("tracking");i++){
+        ctx.globalAlpha=Math.random()*0.5*s*tvp("tracking");
+        ctx.fillRect(Math.random()*W,by+Math.random()*bh,2+Math.random()*8,1.5);
+      }
+      ctx.globalAlpha=0.35*s*tvp("tracking");
+      ctx.fillStyle="#000";ctx.fillRect(0,by+bh,W,3);
+      ctx.restore();
+    }
+    ctx.save();ctx.globalAlpha=Math.min(1,s*tvp("scan"));ctx.fillStyle=scanPat;ctx.fillRect(0,0,W,H);ctx.restore();
+    if(tvp("grille")>0){
+      ctx.save();ctx.globalAlpha=Math.min(1,s*tvp("grille"));ctx.fillStyle=grillePat;ctx.fillRect(0,0,W,H);ctx.restore();
+    }
+    if(tvp("glass")>0)drawCRTGlass(s*tvp("glass"));
     ctx.fillStyle="rgba(255,255,255,0.5)";
-    for(let i=0;i<70*s;i++){
-      ctx.globalAlpha=Math.random()*0.16*s;
+    for(let i=0;i<70*s*tvp("noise");i++){
+      ctx.globalAlpha=Math.random()*0.16*s*Math.min(1.6,tvp("noise"));
       ctx.fillRect(Math.random()*W,Math.random()*H,2,2);
     }
     ctx.globalAlpha=1;
@@ -744,6 +876,19 @@ function setCanvasSize(sw,sh,maxLong){
   cv.width=W;cv.height=H;
   off.width=W;off.height=H;
 }
+function updateExportUI(){
+  $("imgmode").style.display=(kind==="image")?"block":"none";
+  $("videolenrow").style.display=(kind==="image"&&imgExportMode==="video")?"flex":"none";
+  $("mode-png").classList.toggle("sel",imgExportMode==="png");
+  $("mode-video").classList.toggle("sel",imgExportMode==="video");
+  if(kind==="image"){
+    $("exportnote").textContent=(imgExportMode==="png")
+      ?"写真はPNGで保存できます。ノイズや揺れのあるフィルタは、保存した瞬間の絵になります。"
+      :"写真を動画として書き出します。指定した長さぶん、フィルタのノイズや揺れが動きます。書き出しにはその長さぶん時間がかかります。";
+  }else if(kind==="video"){
+    $("exportnote").textContent="動画は再生しながら録るので、動画の長さ（"+fmt(duration)+"）ぶん時間がかかります。"+(audioName?"音は選んだ音声ファイルに差し替わります。":"音もそのまま入ります。");
+  }
+}
 function loadFile(file){
   if(!file)return;
   const isVideo=file.type.indexOf("video/")===0;
@@ -773,7 +918,7 @@ function loadFile(file){
       $("export").disabled=false;
       $("compare").disabled=false;
       $("fname").textContent=file.name+"（"+W+"×"+H+"）";
-      $("exportnote").textContent="動画は再生しながら録るので、動画の長さ（"+fmt(duration)+"）ぶん時間がかかります。音もそのまま入ります。";
+      updateExportUI();
       vid.currentTime=0;
     };
     vid.onerror=()=>{$("note").textContent="この動画は読み込めませんでした。別のファイルで試してみてください。";};
@@ -789,7 +934,7 @@ function loadFile(file){
       $("export").disabled=false;
       $("compare").disabled=false;
       $("fname").textContent=file.name+"（"+W+"×"+H+"）";
-      $("exportnote").textContent="写真はPNGで保存できます。ノイズや揺れのあるフィルタは、保存した瞬間の絵になります。";
+      updateExportUI();
     };
     im.onerror=()=>{$("note").textContent="この写真は読み込めませんでした。別のファイルで試してみてください。";};
     im.src=objUrl;
@@ -814,6 +959,7 @@ document.querySelectorAll("[data-fx]").forEach(b=>{
     fx=b.dataset.fx;
     document.querySelectorAll("[data-fx]").forEach(x=>x.classList.toggle("sel",x===b));
     $("fxnote").textContent=FX_NOTES[fx]||"";
+    $("tvpanel").style.display=(fx==="tv")?"":"none";
   });
 });
 $("strength").addEventListener("input",e=>{
@@ -912,10 +1058,18 @@ function ensureAudio(){
   if(actx)return true;
   try{
     actx=new (window.AudioContext||window.webkitAudioContext)();
-    srcNode=actx.createMediaElementSource(vid);
     recDest=actx.createMediaStreamDestination();
-    srcNode.connect(actx.destination);
-    srcNode.connect(recDest);
+    srcNode=actx.createMediaElementSource(vid);
+    vidGain=actx.createGain();
+    srcNode.connect(vidGain);
+    vidGain.connect(actx.destination);
+    vidGain.connect(recDest);
+    audSrcNode=actx.createMediaElementSource(aud);
+    audGain=actx.createGain();
+    audGain.gain.value=0;
+    audSrcNode.connect(audGain);
+    audGain.connect(actx.destination);
+    audGain.connect(recDest);
     return true;
   }catch(e){
     actx=null;
@@ -924,32 +1078,46 @@ function ensureAudio(){
 }
 async function exportVideo(){
   if(exporting)return;
+  const isImage=(kind==="image");
+  let seconds=duration;
+  if(isImage){
+    seconds=clamp(parseFloat($("videolen").value)||10,1,3600);
+    $("videolen").value=Math.round(seconds);
+  }
+  if(!(seconds>0)){ $("note").textContent="書き出す長さが分かりませんでした。"; return; }
   exporting=true;cancelled=false;
   $("controls").disabled=true;
   $("progwrap").style.display="block";
   $("dl").style.display="none";
   $("note").textContent="";
+  const useAudio=!!audioName;
   const hasAudio=ensureAudio();
   if(actx&&actx.state==="suspended"){try{await actx.resume();}catch(e){}}
-  vid.pause();
-  await new Promise(resolve=>{
+  /* 音の出し分け：音声ファイルがあれば元の動画の音は消して差し替え */
+  if(vidGain)vidGain.gain.value=useAudio?0:1;
+  if(audGain)audGain.gain.value=useAudio?1:0;
+  const seekTo=(el,t)=>new Promise(resolve=>{
     let done=false;
-    const finish=()=>{if(!done){done=true;vid.removeEventListener("seeked",finish);resolve();}};
-    vid.addEventListener("seeked",finish);
-    try{vid.currentTime=0;}catch(e){finish();}
+    const finish=()=>{if(!done){done=true;el.removeEventListener("seeked",finish);resolve();}};
+    el.addEventListener("seeked",finish);
+    try{el.currentTime=t;}catch(e){finish();}
     setTimeout(finish,1500);
   });
+  if(!isImage){vid.pause();await seekTo(vid,0);}
+  if(useAudio){aud.pause();await seekTo(aud,0);}
   const stream=cv.captureStream(30);
   if(hasAudio&&recDest){
     recDest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
   }
   const mime=pickMime();
-  const opts={videoBitsPerSecond:8000000};
+  const opts={videoBitsPerSecond:8000000,audioBitsPerSecond:320000};
   if(mime)opts.mimeType=mime;
   try{
     recorder=new MediaRecorder(stream,opts);
   }catch(e){
     exporting=false;
+    if(vidGain)vidGain.gain.value=1;
+    if(audGain)audGain.gain.value=0;
     $("controls").disabled=false;
     $("progwrap").style.display="none";
     $("note").textContent="このブラウザでは動画の書き出しができませんでした。写真の書き出しは使えます。";
@@ -960,28 +1128,31 @@ async function exportVideo(){
   const stopped=new Promise(resolve=>{recorder.onstop=resolve;});
   recorder.start(250);
   const startedAt=performance.now();
+  const elapsed=()=>(performance.now()-startedAt)/1000;
   const tick=()=>{
     if(!exporting)return;
-    const p=duration>0?clamp(vid.currentTime/duration,0,1):0;
+    const p=clamp(elapsed()/seconds,0,1);
     $("progfill").style.width=Math.round(p*100)+"%";
-    $("progtext").textContent=Math.round(p*100)+"%";
-    if(!vid.ended&&!cancelled&&performance.now()-startedAt<(duration+5)*1000){
-      requestAnimationFrame(tick);
-    }
+    $("progtext").textContent=Math.round(p*100)+"%（"+fmt(elapsed())+" / "+fmt(seconds)+"）";
+    if(!cancelled&&elapsed()<seconds)requestAnimationFrame(tick);
   };
-  try{await vid.play();}catch(e){}
+  if(!isImage){try{await vid.play();}catch(e){}}
+  if(useAudio){try{await aud.play();}catch(e){}}
   tick();
   await new Promise(resolve=>{
     const check=()=>{
-      if(cancelled||vid.ended||performance.now()-startedAt>(duration+5)*1000){resolve();return;}
-      setTimeout(check,200);
+      if(cancelled||elapsed()>=seconds||(!isImage&&vid.ended&&elapsed()>0.5)){resolve();return;}
+      setTimeout(check,150);
     };
     check();
   });
-  vid.pause();
+  if(!isImage)vid.pause();
+  aud.pause();
   try{recorder.stop();}catch(e){}
   await stopped;
   exporting=false;
+  if(vidGain)vidGain.gain.value=1;
+  if(audGain)audGain.gain.value=0;
   $("controls").disabled=false;
   $("progwrap").style.display="none";
   if(cancelled){
@@ -996,8 +1167,46 @@ async function exportVideo(){
 }
 $("export").addEventListener("click",()=>{
   if(!hasFile||exporting)return;
-  if(kind==="image")exportImage();
+  if(kind==="image"&&imgExportMode==="png")exportImage();
   else exportVideo();
+});
+$("mode-png").addEventListener("click",()=>{imgExportMode="png";updateExportUI();});
+$("mode-video").addEventListener("click",()=>{imgExportMode="video";updateExportUI();});
+$("pickaudio").addEventListener("click",()=>$("audiofile").click());
+$("audiofile").addEventListener("change",e=>{
+  const file=e.target.files&&e.target.files[0];
+  e.target.value="";
+  if(!file)return;
+  if(file.type.indexOf("audio/")!==0&&!/\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(file.name)){
+    $("note").textContent="音声ファイルを選んでください。";
+    return;
+  }
+  if(audioObjUrl)URL.revokeObjectURL(audioObjUrl);
+  audioObjUrl=URL.createObjectURL(file);
+  audioName=file.name;
+  audioDuration=0;
+  aud.src=audioObjUrl;
+  aud.onloadedmetadata=()=>{
+    audioDuration=aud.duration||0;
+    $("audioname").textContent=audioName+(audioDuration?"（"+fmt(audioDuration)+"）":"");
+    if(audioDuration>0)$("videolen").value=clamp(Math.ceil(audioDuration),1,3600);
+    updateExportUI();
+  };
+  aud.onerror=()=>{$("note").textContent="この音声ファイルは読み込めませんでした。別のファイルで試してみてください。";};
+  $("audioname").textContent=audioName;
+  $("clearaudio").style.display="";
+  $("note").textContent="";
+  updateExportUI();
+});
+$("clearaudio").addEventListener("click",()=>{
+  aud.pause();
+  aud.removeAttribute("src");
+  try{aud.load();}catch(e){}
+  if(audioObjUrl)URL.revokeObjectURL(audioObjUrl);
+  audioObjUrl=null;audioName="";audioDuration=0;
+  $("audioname").textContent="付けていません";
+  $("clearaudio").style.display="none";
+  updateExportUI();
 });
 $("cancel").addEventListener("click",()=>{cancelled=true;});
 </script>
