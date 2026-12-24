@@ -85,7 +85,7 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 <button data-mode="stretch">ストレッチ</button>
 </div>
 <div class="row" id="bgRow"><label>余白の色 <input type="color" id="bgColor" value="#000000"></label>
-<label><input type="checkbox" id="bgTrans"> 透明にする</label></div>
+<label><input type="checkbox" id="bgTrans"> 透明にする</label> <span class="muted">余白は色の調整を受けません</span></div>
 <div id="cropRows" hidden>
 <div class="row"><span>切り抜き位置 横</span><input type="range" id="cropX" min="0" max="100" value="50"><span class="val" id="cropXVal">50%</span></div>
 <div class="row"><span>切り抜き位置 縦</span><input type="range" id="cropY" min="0" max="100" value="50"><span class="val" id="cropYVal">50%</span></div>
@@ -152,7 +152,7 @@ let W=256,H=224,presetId='sfc';
 let srcImg=null, srcName='sample', srcW=0, srcH=0;
 let fitMode='fit', scale=2, comparing=false;
 let resultCanvas=document.createElement('canvas'); resultCanvas.width=W; resultCanvas.height=H;
-let timer=0;
+let timer=0, loadToken=0;
 
 
 /* ---------- レトロハード・プリセット ---------- */
@@ -211,40 +211,37 @@ function hex(c){return '#'+c.map(v=>Math.round(Math.max(0,Math.min(255,v))).toSt
 function round5(v){const q=Math.round(v/255*31);return Math.round(q/31*255);}
 function clamp255(v){return v<0?0:v>255?255:v;}
 
-/* ---------- サンプル画像（夕焼けの丘と家） ---------- */
-function makeSample(){
-  const c=document.createElement('canvas');c.width=960;c.height=720;const x=c.getContext('2d');
-  const sky=x.createLinearGradient(0,0,0,520);
-  sky.addColorStop(0,'#2b3a8f');sky.addColorStop(.45,'#7a4fa3');sky.addColorStop(.75,'#e2607a');sky.addColorStop(1,'#ffb347');
-  x.fillStyle=sky;x.fillRect(0,0,960,720);
-  x.fillStyle='#ffe9a8';x.beginPath();x.arc(700,430,95,0,7);x.fill();
-  x.fillStyle='rgba(255,255,255,.85)';
-  [[150,120,90],[300,90,60],[560,150,75],[820,100,55]].forEach(([cx,cy,r])=>{
-    x.beginPath();x.ellipse(cx,cy,r,r*.34,0,0,7);x.ellipse(cx+r*.5,cy+8,r*.7,r*.28,0,0,7);x.fill();});
-  x.fillStyle='#4a3577';x.beginPath();x.moveTo(0,520);x.quadraticCurveTo(260,400,520,510);x.quadraticCurveTo(760,600,960,500);x.lineTo(960,720);x.lineTo(0,720);x.fill();
-  x.fillStyle='#2e5d4b';x.beginPath();x.moveTo(0,600);x.quadraticCurveTo(320,520,640,600);x.quadraticCurveTo(830,645,960,600);x.lineTo(960,720);x.lineTo(0,720);x.fill();
-  // 家
-  x.fillStyle='#f2e3c9';x.fillRect(150,470,170,130);
-  x.fillStyle='#b03a4b';x.beginPath();x.moveTo(130,475);x.lineTo(235,390);x.lineTo(340,475);x.fill();
-  x.fillStyle='#6b4a2f';x.fillRect(215,525,42,75);
-  x.fillStyle='#ffd76e';x.fillRect(170,500,34,34);x.fillRect(272,500,34,34);
-  // 木
-  x.fillStyle='#5a3d26';x.fillRect(805,520,18,90);
-  x.fillStyle='#2f7d4f';x.beginPath();x.arc(814,470,72,0,7);x.arc(765,510,48,0,7);x.arc(862,510,48,0,7);x.fill();
-  x.fillStyle='#ff8fb0';for(let i=0;i<40;i++){x.beginPath();x.arc(750+((i*67)%140),420+((i*43)%110),5,0,7);x.fill();}
-  // 星
-  x.fillStyle='#fff';for(let i=0;i<90;i++){const sx=(i*137)%960,sy=(i*89)%300;x.fillRect(sx,sy,3,3);}
-  return c;
+/* ---------- サンプル画像（lofiみゆの部屋） ---------- */
+function loadSample(){
+  const token=++loadToken;
+  const img=new Image();
+  img.onload=()=>{if(token===loadToken)setSource(img,'サンプル画像',img.naturalWidth,img.naturalHeight);};
+  img.onerror=()=>{if(token===loadToken)$('status').textContent='サンプル画像を読み込めませんでした…';};
+  img.src='sfc-sample.jpg';
 }
 
-/* ---------- 256x224へリサンプリング ---------- */
+/* ---------- ハード解像度へリサンプリング ---------- */
 function resample(){
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+  // フィットの余白（不透明な余白色の部分）は、色調整・減色・ディザの対象外にするためのマスク
+  const marginMask=new Uint8Array(W*H);
   if(fitMode==='fit'){
-    if(!$('bgTrans').checked){x.fillStyle=$('bgColor').value;x.fillRect(0,0,W,H);}
-    const s=Math.min(W/srcW,H/srcH),dw=srcW*s,dh=srcH*s;
-    x.drawImage(srcImg,(W-dw)/2,(H-dh)/2,dw,dh);
+    const opaqueBg=!$('bgTrans').checked;
+    if(opaqueBg){x.fillStyle=$('bgColor').value;x.fillRect(0,0,W,H);}
+    const s=Math.min(W/srcW,H/srcH),dw=srcW*s,dh=srcH*s,dx=(W-dw)/2,dy=(H-dh)/2;
+    x.drawImage(srcImg,dx,dy,dw,dh);
+    if(opaqueBg){
+      // 画像の外側に加え、元画像が透明で余白色が見えている部分も余白として扱う
+      const ac=document.createElement('canvas');ac.width=W;ac.height=H;
+      const ax=ac.getContext('2d');ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality='high';
+      ax.drawImage(srcImg,dx,dy,dw,dh);
+      const alpha=ax.getImageData(0,0,W,H).data;
+      for(let py=0;py<H;py++)for(let px=0;px<W;px++){
+        const p=py*W+px;
+        if(px+.5<dx||px+.5>=dx+dw||py+.5<dy||py+.5>=dy+dh||alpha[p*4+3]===0)marginMask[p]=1;
+      }
+    }
   }else if(fitMode==='crop'){
     const target=W/H,srcRatio=srcW/srcH;let sw,sh;
     if(srcRatio>target){sh=srcH;sw=srcH*target;}else{sw=srcW;sh=srcW/target;}
@@ -253,16 +250,18 @@ function resample(){
   }else{
     x.drawImage(srcImg,0,0,W,H);
   }
-  return x.getImageData(0,0,W,H);
+  const img=x.getImageData(0,0,W,H);
+  img.marginMask=marginMask;
+  return img;
 }
 
 /* ---------- 色調整 ---------- */
-function adjust(data){
+function adjust(data,marginMask){
   const b=+$('bright').value, ct=+$('contrast').value, st=+$('sat').value;
   const cf=(259*(ct*2.55+255))/(255*(259-ct*2.55));
   const sf=1+st/100;
   for(let i=0;i<data.length;i+=4){
-    if(data[i+3]<128)continue;
+    if(data[i+3]<128||(marginMask&&marginMask[i/4]))continue;
     let r=data[i],g=data[i+1],bl=data[i+2];
     r=cf*(r-128)+128+b;g=cf*(g-128)+128+b;bl=cf*(bl-128)+128+b;
     const gray=.299*r+.587*g+.114*bl;
@@ -313,22 +312,43 @@ const BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 function convert(){
   if(!srcImg)return;
   const img=resample();const data=img.data;
-  adjust(data);
+  const marginMask=img.marginMask||new Uint8Array(W*H);
+  const hasMargin=marginMask.some(v=>v);
+  const bgHex=$('bgColor').value;
+  const bgColor=[parseInt(bgHex.slice(1,3),16),parseInt(bgHex.slice(3,5),16),parseInt(bgHex.slice(5,7),16)];
+  adjust(data,marginMask);
   const use5=$('bit5').checked;const fixed=PRESETS[presetId].fixed;
   // 量子化用ピクセル収集（5bit丸めを先に効かせる）
   const pixels=[];
   for(let i=0;i<data.length;i+=4){
-    if(data[i+3]<128)continue;
+    if(data[i+3]<128||marginMask[i/4])continue;
     let r=data[i],g=data[i+1],b=data[i+2];
     if(use5&&!fixed){r=round5(r);g=round5(g);b=round5(b);}
     pixels.push([r,g,b]);
   }
-  let palette=medianCut(pixels,+$('colors').value);
-  if(use5&&fixed&&fixed.length<=+$('colors').value)palette=fixed.map(c=>c.slice());
-  else if(use5&&fixed)palette=palette.map(p=>fixed[nearest(fixed,p[0],p[1],p[2])].slice());
-  else if(use5)palette=palette.map(p=>p.map(round5));
-  // 重複パレット除去
-  const seen=new Map();palette=palette.filter(p=>{const k=p.join(',');if(seen.has(k))return false;seen.set(k,1);return true;});
+  const colorLimit=+$('colors').value;
+  const buildPalette=limit=>{
+    let pal=medianCut(pixels,limit);
+    if(use5&&fixed&&fixed.length<=limit)pal=fixed.map(c=>c.slice());
+    else if(use5&&fixed)pal=pal.map(p=>fixed[nearest(fixed,p[0],p[1],p[2])].slice());
+    else if(use5)pal=pal.map(p=>p.map(round5));
+    // 重複パレット除去
+    const seen=new Map();
+    return pal.filter(p=>{const k=p.join(',');if(seen.has(k))return false;seen.set(k,1);return true;});
+  };
+  let palette=buildPalette(colorLimit);
+  // 余白は選んだ色のまま出す（調整・量子化・ディザの影響を受けない）。
+  // 余白の色も全体の色数に含めるため、パレットに無く上限いっぱいのときだけ画像側を1色少なく作り直す
+  let marginIndex=-1;
+  if(hasMargin){
+    const findBg=()=>palette.findIndex(c=>c[0]===bgColor[0]&&c[1]===bgColor[1]&&c[2]===bgColor[2]);
+    marginIndex=findBg();
+    if(marginIndex<0&&palette.length>=colorLimit){
+      palette=buildPalette(Math.max(1,colorLimit-1));
+      marginIndex=findBg();
+    }
+    if(marginIndex<0){palette.push(bgColor);marginIndex=palette.length-1;}
+  }
 
   // パレットへ割り当て（ディザリング付き）
   const idx=new Int32Array(W*H).fill(-1);
@@ -339,6 +359,7 @@ function convert(){
   }
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const p=y*W+x,i=p*4;
+    if(marginMask[p]){idx[p]=marginIndex;continue;}
     if(data[i+3]<128)continue;
     let r=work[p*3],g=work[p*3+1],b=work[p*3+2];
     if(mode==='bayer'){
@@ -351,7 +372,7 @@ function convert(){
       const er=(r-pc[0])*f,eg=(g-pc[1])*f,eb=(b-pc[2])*f;
       const spread=(dx,dy,w)=>{
         const nx=x+dx,ny=y+dy;if(nx<0||nx>=W||ny>=H)return;
-        const np=ny*W+nx;if(data[np*4+3]<128)return;
+        const np=ny*W+nx;if(data[np*4+3]<128||marginMask[np])return;
         work[np*3]+=er*w;work[np*3+1]+=eg*w;work[np*3+2]+=eb*w;
       };
       spread(1,0,7/16);spread(-1,1,3/16);spread(0,1,5/16);spread(1,1,1/16);
@@ -361,16 +382,20 @@ function convert(){
   // 8x8タイルごとに15色まで
   if($('tileLimit').checked){
     for(let ty=0;ty<H/8;ty++)for(let tx=0;tx<W/8;tx++){
-      const counts=new Map();
+      const counts=new Map();let tileHasMargin=false;
       for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-        const v=idx[(ty*8+y)*W+tx*8+x];if(v>=0)counts.set(v,(counts.get(v)||0)+1);
+        const p=(ty*8+y)*W+tx*8+x,v=idx[p];
+        if(marginMask[p])tileHasMargin=true;
+        else if(v>=0)counts.set(v,(counts.get(v)||0)+1);
       }
-      if(counts.size<=PRESETS[presetId].tile)continue;
-      const keep=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,PRESETS[presetId].tile).map(e=>e[0]);
+      // 余白の色もタイル内の1色として数える
+      const keepLimit=Math.max(1,PRESETS[presetId].tile-(tileHasMargin?1:0));
+      if(counts.size<=keepLimit)continue;
+      const keep=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,keepLimit).map(e=>e[0]);
       const keepPal=keep.map(k=>palette[k]);
       for(let y=0;y<8;y++)for(let x=0;x<8;x++){
         const p=(ty*8+y)*W+tx*8+x,v=idx[p];
-        if(v>=0&&!keep.includes(v)){
+        if(v>=0&&!marginMask[p]&&!keep.includes(v)){
           const c=palette[v];idx[p]=keep[nearest(keepPal,c[0],c[1],c[2])];
         }
       }
@@ -381,12 +406,12 @@ function convert(){
   const clean=(isolatedOnly)=>{
     const src=Int32Array.from(idx);
     for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-      const p=y*W+x,v=src[p];if(v<0)continue;
+      const p=y*W+x,v=src[p];if(v<0||marginMask[p])continue;
       const counts=new Map();let same=0,total=0;
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
         if(!dx&&!dy)continue;
         const nx=x+dx,ny=y+dy;if(nx<0||nx>=W||ny<0||ny>=H)continue;
-        const nv=src[ny*W+nx];if(nv<0)continue;
+        const np=ny*W+nx,nv=src[np];if(nv<0||marginMask[np])continue;
         total++;if(nv===v)same++;
         counts.set(nv,(counts.get(nv)||0)+1);
       }
@@ -397,7 +422,7 @@ function convert(){
         // 上下左右すべて自分と違う孤立ドットだけなじませる
         const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>{
           const nx=x+dx,ny=y+dy;
-          return (nx<0||nx>=W||ny<0||ny>=H)?-2:src[ny*W+nx];
+          return (nx<0||nx>=W||ny<0||ny>=H||marginMask[ny*W+nx])?-2:src[ny*W+nx];
         }).filter(n=>n>=0);
         if(nb.length&&nb.every(n=>n!==v)&&maj>=0)idx[p]=maj;
       }else{
@@ -420,7 +445,7 @@ function convert(){
   }
   resultCanvas.getContext('2d').putImageData(out,0,0);
   drawPreview();
-  updateStats(palette,used,idx);
+  updateStats(palette,used,idx,marginIndex);
 }
 
 function drawPreview(){
@@ -446,7 +471,7 @@ function drawPreview(){
   }
 }
 
-function updateStats(palette,used,idx){
+function updateStats(palette,used,idx,marginIndex=-1){
   const usedList=[...used.entries()].sort((a,b)=>b[1]-a[1]);
   $('stColors').textContent=usedList.length+' 色';
   const grp=PRESETS[presetId].group;$('stPalettes').textContent=Math.ceil(usedList.length/grp)+' 組';
@@ -472,7 +497,7 @@ function updateStats(palette,used,idx){
     usedList.slice(gi*grp,gi*grp+grp).forEach(([pi,count])=>{
       const c=palette[pi],b=document.createElement('button');
       b.className='sw';b.style.background=hex(c);
-      b.title=hex(c)+'（'+count+'ドット）';
+      b.title=hex(c)+'（'+count+'ドット'+(pi===marginIndex?'・余白の色':'')+'）';
       b.onclick=()=>{
         if(navigator.clipboard)navigator.clipboard.writeText(hex(c));
         $('status').textContent=hex(c)+' をコピーしました';
@@ -491,6 +516,7 @@ function setSource(img,name,w,h){
   convert();
 }
 function loadFile(file){
+  loadToken++;
   if(!file||!file.type.startsWith('image/')){$('status').textContent='画像ファイルを選んでね';return;}
   const url=URL.createObjectURL(file);const img=new Image();
   img.onload=()=>{setSource(img,file.name.replace(/\.[^.]+$/,''),img.naturalWidth,img.naturalHeight);URL.revokeObjectURL(url);};
@@ -508,7 +534,7 @@ document.addEventListener('paste',e=>{
   const item=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));
   if(item)loadFile(item.getAsFile());
 });
-$('sample').onclick=()=>{const c=makeSample();setSource(c,'サンプル画像',c.width,c.height);};
+$('sample').onclick=loadSample;
 
 $('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)applyPreset(b.dataset.preset);});
 $('fitModes').addEventListener('click',e=>{
@@ -560,6 +586,6 @@ $('dl4').onclick=()=>download(4);
 
 applyPreset('sfc',false);
 /* 初期表示：サンプル */
-(function(){const c=makeSample();setSource(c,'サンプル画像',c.width,c.height);})();
+loadSample();
 </script>
 </body></html>
