@@ -164,7 +164,7 @@ const FC_PALETTE=[...new Set(('545454,001e74,081090,300088,440064,5c0030,540400,
 .map(k=>k.split(',').map(Number));
 const GB_PALETTE=[[15,56,15],[48,98,48],[139,172,15],[155,188,15]];
 const PRESETS={
- fc:{name:'ファミコン風',w:256,h:240,colors:25,dither:'bayer',tile:4,tileDefault:true,group:4,groupSuffix:'色',scale:2,scaleSmall:1,fixed:FC_PALETTE,
+ fc:{name:'ファミコン風',w:256,h:240,colors:25,dither:'bayer',tile:4,tileDefault:true,group:4,groupSuffix:'色',scale:2,scaleSmall:2,fixed:FC_PALETTE,
    quant:'ファミコン固定パレット（約54色）から選ぶ',
    note:'256×240・同時25色まで（背景13色＋スプライト12色が目安）・8×8タイルは4色まで。色は固定パレットから選びます。',
    pal:'パレットは4色を1グループとして下に表示します。'},
@@ -176,11 +176,11 @@ const PRESETS={
    quant:'5bit色深度に丸める（RGB各32段階・32,768色）',
    note:'160×144・同時56色まで（背景32色＋スプライト24色）・8×8タイルは4色まで。色そのものは5bit（32,768色）から選べます。',
    pal:'パレットは4色を1グループとして下に表示します。'},
- sfc:{name:'スーパーファミコン風',w:256,h:224,colors:64,dither:'weak',tile:15,tileDefault:false,group:15,groupSuffix:'色＋透明',scale:2,scaleSmall:1,fixed:null,
+ sfc:{name:'スーパーファミコン風',w:256,h:224,colors:64,dither:'weak',tile:15,tileDefault:false,group:15,groupSuffix:'色＋透明',scale:2,scaleSmall:2,fixed:null,
    quant:'5bit色深度に丸める（RGB各32段階・32,768色）',
    note:'256×224・5bit色（RGB各32段階＝32,768色）。15色は「パレット1組／タイル1つ」の上限で、全体は実機で最大256色まで使えます。初期値は見やすく64色にしています。',
    pal:'パレットは15色＋透明1色を1グループとして下に表示します。タイル制限を入れると、8×8マスの中では15色以内に収まります。'},
- gba:{name:'ゲームボーイアドバンス風',w:240,h:160,colors:128,dither:'weak',tile:15,tileDefault:false,group:15,groupSuffix:'色＋透明',scale:2,scaleSmall:1,fixed:null,
+ gba:{name:'ゲームボーイアドバンス風',w:240,h:160,colors:128,dither:'weak',tile:15,tileDefault:false,group:15,groupSuffix:'色＋透明',scale:2,scaleSmall:2,fixed:null,
    quant:'5bit色深度に丸める（RGB各32段階・32,768色）',
    note:'240×160・5bit色（32,768色）。実機は256色パレットまで使えますが、初期値はドット感の残る128色にしています。',
    pal:'パレットは15色＋透明1色を1グループとして下に表示します。'}
