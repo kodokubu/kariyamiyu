@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>スーファミ風ドット絵メーカー｜刈谷みゆ</title><meta name="description" content="画像を256×224ピクセル・5bit色・色数制限のスーファミ（16bit）風ドット絵に変換して、実寸や4倍のPNGで保存できるブラウザツールです。刈谷みゆのホムペ内コンテンツ。"><link rel="canonical" href="https://kariyamiyu.pages.dev/sfc"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="スーファミ風ドット絵メーカー｜刈谷みゆ"><meta property="og:description" content="画像を256×224・色数制限つきの16bit風ドット絵に変換してPNG保存できます。"><meta property="og:url" content="https://kariyamiyu.pages.dev/sfc"><meta property="og:image" content="https://kariyamiyu.pages.dev/ogp/sfc.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://kariyamiyu.pages.dev/ogp/sfc.jpg"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<title>レトロドット絵メーカー｜刈谷みゆ</title><meta name="description" content="画像をファミコン風・ゲームボーイ風・ゲームボーイカラー風・スーパーファミコン風・ゲームボーイアドバンス風の解像度と色数制限でドット絵に変換して、実寸や4倍のPNGで保存できるブラウザツールです。刈谷みゆのホムペ内コンテンツ。"><link rel="canonical" href="https://kariyamiyu.pages.dev/sfc"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="レトロドット絵メーカー｜刈谷みゆ"><meta property="og:description" content="ファミコン風からアドバンス風まで、解像度と色数制限つきのレトロドット絵に変換してPNG保存できます。"><meta property="og:url" content="https://kariyamiyu.pages.dev/sfc"><meta property="og:image" content="https://kariyamiyu.pages.dev/ogp/sfc.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://kariyamiyu.pages.dev/ogp/sfc.jpg"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#14151a;color:#e8e9ee;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-size:14px;line-height:1.6}
@@ -53,11 +53,11 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 </style></head>
 <body>
 <header>
-<h1>スーファミ風<span class="pink">ドット絵</span>メーカー</h1>
-<span class="sub">256×224・色数制限つきで16bit風に変換♪</span>
+<h1>レトロ<span class="pink">ドット絵</span>メーカー</h1>
+<span class="sub">ファミコン風〜アドバンス風、ハードのルールで変換♪</span>
 <span class="spacer"></span>
 <a href="index.html">← ホムペにもどる</a>
-<a href="https://x.com/intent/tweet?text=%E3%82%B9%E3%83%BC%E3%83%95%E3%82%A1%E3%83%9F%E9%A2%A8%E3%83%89%E3%83%83%E3%83%88%E7%B5%B5%E3%83%A1%E3%83%BC%E3%82%AB%E3%83%BC%E2%99%AA%20%E7%94%BB%E5%83%8F%E3%82%92256%C3%97224%E3%83%BB%E8%89%B2%E6%95%B0%E5%88%B6%E9%99%90%E3%81%A4%E3%81%8D%E3%81%AE16bit%E9%A2%A8%E3%83%89%E3%83%83%E3%83%88%E7%B5%B5%E3%81%AB%E5%A4%89%E6%8F%9B%E3%81%A7%E3%81%8D%E3%82%8B%E3%82%88%E2%98%86&amp;url=https%3A%2F%2Fkariyamiyu.pages.dev%2Fsfc" target="_blank" rel="noopener" aria-label="Xでシェアする" style="display:inline-flex;align-items:center;gap:7px;background:#000;color:#fff;text-decoration:none;font-weight:bold;font-size:13px;line-height:1;padding:9px 16px;border:1px solid #333;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.45)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;fill:#fff"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2zm-1.1 18h1.7L7.1 3.9H5.3L17.8 20z"/></svg>ポストする</a>
+<a href="https://x.com/intent/tweet?text=%E3%83%AC%E3%83%88%E3%83%AD%E3%83%89%E3%83%83%E3%83%88%E7%B5%B5%E3%83%A1%E3%83%BC%E3%82%AB%E3%83%BC%E2%99%AA%20%E7%94%BB%E5%83%8F%E3%82%92%E3%83%95%E3%82%A1%E3%83%9F%E3%82%B3%E3%83%B3%E9%A2%A8%E3%83%BB%E3%82%B2%E3%83%BC%E3%83%A0%E3%83%9C%E3%83%BC%E3%82%A4%E9%A2%A8%E3%83%BB%E3%82%B9%E3%83%BC%E3%83%95%E3%82%A1%E3%83%9F%E9%A2%A8%E3%81%AA%E3%81%A9%E3%81%AE%E8%A7%A3%E5%83%8F%E5%BA%A6%E3%81%A8%E8%89%B2%E6%95%B0%E5%88%B6%E9%99%90%E3%81%A7%E3%83%89%E3%83%83%E3%83%88%E7%B5%B5%E3%81%AB%E5%A4%89%E6%8F%9B%E3%81%A7%E3%81%8D%E3%82%8B%E3%82%88%E2%98%86&amp;url=https%3A%2F%2Fkariyamiyu.pages.dev%2Fsfc" target="_blank" rel="noopener" aria-label="Xでシェアする" style="display:inline-flex;align-items:center;gap:7px;background:#000;color:#fff;text-decoration:none;font-weight:bold;font-size:13px;line-height:1;padding:9px 16px;border:1px solid #333;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.45)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;fill:#fff"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2zm-1.1 18h1.7L7.1 3.9H5.3L17.8 20z"/></svg>ポストする</a>
 </header>
 <main>
 <div id="panel">
@@ -70,7 +70,15 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 </div>
 
 <div class="card">
-<h2><span class="num">2</span>256×224への収め方</h2>
+<h2><span class="num">2</span>レトロハードと<span id="fitTitle">256×224</span>への収め方</h2>
+<div class="row" id="presets">
+<button data-preset="fc">ファミコン風</button>
+<button data-preset="gb">ゲームボーイ風</button>
+<button data-preset="gbc">ゲームボーイカラー風</button>
+<button data-preset="sfc" class="on">スーパーファミコン風</button>
+<button data-preset="gba">ゲームボーイアドバンス風</button>
+</div>
+<p class="muted" id="presetNote"></p>
 <div class="row" id="fitModes">
 <button data-mode="fit" class="on">フィット（余白あり）</button>
 <button data-mode="crop">クロップ</button>
@@ -90,21 +98,21 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 </div>
 
 <div class="card">
-<h2><span class="num">3</span>減色とスーファミ風ルール</h2>
+<h2><span class="num">3</span>減色とハード風ルール</h2>
 <div class="row"><label>全体の色数
 <select id="colors">
-<option value="8">8色</option><option value="16">16色</option><option value="32">32色</option>
+<option value="4">4色</option><option value="8">8色</option><option value="13">13色</option><option value="16">16色</option><option value="25">25色</option><option value="32">32色</option><option value="56">56色</option>
 <option value="64" selected>64色</option><option value="128">128色</option><option value="256">256色</option>
 </select></label>
 <label>ディザリング
 <select id="dither"><option value="none">なし</option><option value="weak" selected>弱（誤差拡散）</option><option value="bayer">パターン</option></select></label></div>
-<div class="row"><label><input type="checkbox" id="bit5" checked> 5bit色深度に丸める（RGB各32段階・32,768色）</label></div>
-<div class="row"><label><input type="checkbox" id="tileLimit"> 8×8タイルごとに15色までにする</label></div>
+<div class="row"><label><input type="checkbox" id="bit5" checked> <span id="quantLabel">5bit色深度に丸める（RGB各32段階・32,768色）</span></label></div>
+<div class="row"><label><input type="checkbox" id="tileLimit"> <span id="tileLabel">8×8タイルごとに15色までにする</span></label></div>
 <fieldset><legend>成形・仕上げ</legend>
 <div class="row"><label><input type="checkbox" id="isolated"> 孤立ドット除去</label> <span class="muted">1ドットだけ浮いた色を周囲になじませます。ディザの粒も消えます</span></div>
-<div class="row"><label><input type="checkbox" id="edgeClean"> 輪郭・ノイズ整理（多数派になじませる）</label></div>
+<div class="row"><label><input type="checkbox" id="edgeClean" checked> 輪郭・ノイズ整理（多数派になじませる）</label></div>
 </fieldset>
-<p class="muted">パレットは15色＋透明1色を1グループとして下に表示します。タイル制限を入れると、8×8マスの中では15色以内に収まります。</p>
+<p class="muted" id="palNote"></p>
 </div>
 </div>
 
@@ -120,8 +128,8 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 <div id="previewWrap"><div id="stage"><canvas id="out" width="256" height="224"></canvas><canvas id="grid" width="256" height="224"></canvas></div></div>
 <div class="stats">
 <div class="stat"><div class="k">使用色数</div><div class="v" id="stColors">-</div></div>
-<div class="stat"><div class="k">パレット（15色単位）</div><div class="v" id="stPalettes">-</div></div>
-<div class="stat"><div class="k">ユニークタイル / 896</div><div class="v" id="stTiles">-</div></div>
+<div class="stat"><div class="k" id="palStatLabel">パレット（15色単位）</div><div class="v" id="stPalettes">-</div></div>
+<div class="stat"><div class="k" id="tileStatLabel">ユニークタイル / 896</div><div class="v" id="stTiles">-</div></div>
 <div class="stat"><div class="k">タイル内の最大色数</div><div class="v" id="stTileMax">-</div></div>
 </div>
 <div class="row">
@@ -140,11 +148,64 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const W=256,H=224;
+let W=256,H=224,presetId='sfc';
 let srcImg=null, srcName='sample', srcW=0, srcH=0;
 let fitMode='fit', scale=3, comparing=false;
 let resultCanvas=document.createElement('canvas'); resultCanvas.width=W; resultCanvas.height=H;
 let timer=0;
+
+
+/* ---------- レトロハード・プリセット ---------- */
+const FC_PALETTE=[...new Set(('545454,001e74,081090,300088,440064,5c0030,540400,3c1800,202a00,083a00,004000,003c00,00323c,000000,'
++'989698,084cc4,3032ec,5c1ee4,8814b0,a01464,982220,783c00,545a00,287200,087c00,007628,006678,'
++'eceeec,4c9aec,787cfc,b062ec,e454ec,ec58b4,ec6a64,d48820,a0aa00,74c400,4cd020,38cc6c,38b4cc,3c3c3c,'
++'a8ccec,bcbcec,d4b2ec,ecaeec,ecaed4,ecb4b0,e4c490,ccd278,b4de78,a8e290,98e2b4,a0d6e4,a0a2a0')
+.split(',').map(h=>[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]).map(c=>c.join(',')))]
+.map(k=>k.split(',').map(Number));
+const GB_PALETTE=[[15,56,15],[48,98,48],[139,172,15],[155,188,15]];
+const PRESETS={
+ fc:{name:'ファミコン風',w:256,h:240,colors:25,dither:'bayer',tile:4,tileDefault:true,group:4,groupSuffix:'色',scale:3,scaleSmall:1,fixed:FC_PALETTE,
+   quant:'ファミコン固定パレット（約54色）から選ぶ',
+   note:'256×240・同時25色まで（背景13色＋スプライト12色が目安）・8×8タイルは4色まで。色は固定パレットから選びます。',
+   pal:'パレットは4色を1グループとして下に表示します。'},
+ gb:{name:'ゲームボーイ風',w:160,h:144,colors:4,dither:'bayer',tile:4,tileDefault:true,group:4,groupSuffix:'色',scale:4,scaleSmall:2,fixed:GB_PALETTE,
+   quant:'ゲームボーイ4階調（緑）にする',
+   note:'160×144・緑の4階調だけ。ディザのパターンで階調を稼ぐのが当時の技です。',
+   pal:'4階調すべてを下に表示します。'},
+ gbc:{name:'ゲームボーイカラー風',w:160,h:144,colors:56,dither:'weak',tile:4,tileDefault:true,group:4,groupSuffix:'色',scale:4,scaleSmall:2,fixed:null,
+   quant:'5bit色深度に丸める（RGB各32段階・32,768色）',
+   note:'160×144・同時56色まで（背景32色＋スプライト24色）・8×8タイルは4色まで。色そのものは5bit（32,768色）から選べます。',
+   pal:'パレットは4色を1グループとして下に表示します。'},
+ sfc:{name:'スーパーファミコン風',w:256,h:224,colors:64,dither:'weak',tile:15,tileDefault:false,group:15,groupSuffix:'色＋透明',scale:3,scaleSmall:1,fixed:null,
+   quant:'5bit色深度に丸める（RGB各32段階・32,768色）',
+   note:'256×224・5bit色（RGB各32段階＝32,768色）。15色は「パレット1組／タイル1つ」の上限で、全体は実機で最大256色まで使えます。初期値は見やすく64色にしています。',
+   pal:'パレットは15色＋透明1色を1グループとして下に表示します。タイル制限を入れると、8×8マスの中では15色以内に収まります。'},
+ gba:{name:'ゲームボーイアドバンス風',w:240,h:160,colors:128,dither:'weak',tile:15,tileDefault:false,group:15,groupSuffix:'色＋透明',scale:3,scaleSmall:1,fixed:null,
+   quant:'5bit色深度に丸める（RGB各32段階・32,768色）',
+   note:'240×160・5bit色（32,768色）。実機は256色パレットまで使えますが、初期値はドット感の残る128色にしています。',
+   pal:'パレットは15色＋透明1色を1グループとして下に表示します。'}
+};
+function applyPreset(id,run=true){
+  presetId=id;const pr=PRESETS[id];W=pr.w;H=pr.h;
+  $('colors').value=String(pr.colors);
+  $('dither').value=pr.dither;
+  $('bit5').checked=true;
+  $('quantLabel').textContent=pr.quant;
+  $('tileLimit').checked=pr.tileDefault;
+  $('tileLabel').textContent='8×8タイルごとに'+pr.tile+'色までにする';
+  $('presetNote').textContent=pr.note;
+  $('palNote').textContent=pr.pal;
+  $('fitTitle').textContent=W+'×'+H;
+  $('palStatLabel').textContent='パレット（'+pr.group+'色単位）';
+  $('tileStatLabel').textContent='ユニークタイル / '+((W/8)*(H/8));
+  $('dl1').textContent='実寸PNG（'+W+'×'+H+'）';
+  $('dl4').textContent='4倍PNG（'+(W*4)+'×'+(H*4)+'）';
+  [$('out'),$('grid'),resultCanvas].forEach(c=>{c.width=W;c.height=H;});
+  scale=innerWidth<560?pr.scaleSmall:pr.scale;
+  [...$('scales').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',+x.dataset.scale===scale));
+  [...$('presets').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x.dataset.preset===id));
+  if(run)convert();
+}
 
 function hex(c){return '#'+c.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('').toUpperCase();}
 function round5(v){const q=Math.round(v/255*31);return Math.round(q/31*255);}
@@ -253,17 +314,19 @@ function convert(){
   if(!srcImg)return;
   const img=resample();const data=img.data;
   adjust(data);
-  const use5=$('bit5').checked;
+  const use5=$('bit5').checked;const fixed=PRESETS[presetId].fixed;
   // 量子化用ピクセル収集（5bit丸めを先に効かせる）
   const pixels=[];
   for(let i=0;i<data.length;i+=4){
     if(data[i+3]<128)continue;
     let r=data[i],g=data[i+1],b=data[i+2];
-    if(use5){r=round5(r);g=round5(g);b=round5(b);}
+    if(use5&&!fixed){r=round5(r);g=round5(g);b=round5(b);}
     pixels.push([r,g,b]);
   }
   let palette=medianCut(pixels,+$('colors').value);
-  if(use5)palette=palette.map(p=>p.map(round5));
+  if(use5&&fixed&&fixed.length<=+$('colors').value)palette=fixed.map(c=>c.slice());
+  else if(use5&&fixed)palette=palette.map(p=>fixed[nearest(fixed,p[0],p[1],p[2])].slice());
+  else if(use5)palette=palette.map(p=>p.map(round5));
   // 重複パレット除去
   const seen=new Map();palette=palette.filter(p=>{const k=p.join(',');if(seen.has(k))return false;seen.set(k,1);return true;});
 
@@ -281,7 +344,7 @@ function convert(){
     if(mode==='bayer'){
       const t=(BAYER[y%4][x%4]/16-.5)*28;r+=t;g+=t;b+=t;
     }
-    if(use5&&mode!=='weak'){r=round5(clamp255(r));g=round5(clamp255(g));b=round5(clamp255(b));}
+    if(use5&&!fixed&&mode!=='weak'){r=round5(clamp255(r));g=round5(clamp255(g));b=round5(clamp255(b));}
     const bi=nearest(palette,r,g,b);idx[p]=bi;
     if(mode==='weak'){
       const pc=palette[bi],f=.55;
@@ -302,8 +365,8 @@ function convert(){
       for(let y=0;y<8;y++)for(let x=0;x<8;x++){
         const v=idx[(ty*8+y)*W+tx*8+x];if(v>=0)counts.set(v,(counts.get(v)||0)+1);
       }
-      if(counts.size<=15)continue;
-      const keep=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15).map(e=>e[0]);
+      if(counts.size<=PRESETS[presetId].tile)continue;
+      const keep=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,PRESETS[presetId].tile).map(e=>e[0]);
       const keepPal=keep.map(k=>palette[k]);
       for(let y=0;y<8;y++)for(let x=0;x<8;x++){
         const p=(ty*8+y)*W+tx*8+x,v=idx[p];
@@ -386,7 +449,7 @@ function drawPreview(){
 function updateStats(palette,used,idx){
   const usedList=[...used.entries()].sort((a,b)=>b[1]-a[1]);
   $('stColors').textContent=usedList.length+' 色';
-  $('stPalettes').textContent=Math.ceil(usedList.length/15)+' 組';
+  const grp=PRESETS[presetId].group;$('stPalettes').textContent=Math.ceil(usedList.length/grp)+' 組';
   // タイル統計
   const tiles=new Set();let tileMax=0;
   for(let ty=0;ty<H/8;ty++)for(let tx=0;tx<W/8;tx++){
@@ -396,17 +459,17 @@ function updateStats(palette,used,idx){
     }
     tiles.add(key);if(cols.size>tileMax)tileMax=cols.size;
   }
-  $('stTiles').textContent=tiles.size+' / 896';
+  $('stTiles').textContent=tiles.size+' / '+((W/8)*(H/8));
   $('stTileMax').textContent=tileMax+' 色';
   // パレット表示（15色グループ）
   const pal=$('palette');pal.innerHTML='';
-  for(let gi=0;gi*15<usedList.length;gi++){
+  for(let gi=0;gi*grp<usedList.length;gi++){
     const div=document.createElement('div');div.className='palGroup';
     const lab=document.createElement('div');lab.className='muted';
-    lab.textContent='パレット '+(gi+1)+'（'+Math.min(15,usedList.length-gi*15)+'色＋透明）';
+    lab.textContent='パレット '+(gi+1)+'（'+Math.min(grp,usedList.length-gi*grp)+PRESETS[presetId].groupSuffix+'）';
     div.appendChild(lab);
     const row=document.createElement('div');row.style.display='flex';row.style.flexWrap='wrap';row.style.gap='4px';
-    usedList.slice(gi*15,gi*15+15).forEach(([pi,count])=>{
+    usedList.slice(gi*grp,gi*grp+grp).forEach(([pi,count])=>{
       const c=palette[pi],b=document.createElement('button');
       b.className='sw';b.style.background=hex(c);
       b.title=hex(c)+'（'+count+'ドット）';
@@ -447,6 +510,7 @@ document.addEventListener('paste',e=>{
 });
 $('sample').onclick=()=>{const c=makeSample();setSource(c,'サンプル画像',c.width,c.height);};
 
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)applyPreset(b.dataset.preset);});
 $('fitModes').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   fitMode=b.dataset.mode;
@@ -486,7 +550,7 @@ function download(mult){
   c.toBlob(blob=>{
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
-    a.download=(srcName||'sfc')+'_sfc_'+(mult===1?'256x224':(W*mult)+'x'+(H*mult))+'.png';
+    a.download=(srcName||'retro')+'_'+presetId+'_'+(W*mult)+'x'+(H*mult)+'.png';
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
     $('status').textContent='PNGを保存しました（'+c.width+'×'+c.height+'）';
   },'image/png');
@@ -494,8 +558,7 @@ function download(mult){
 $('dl1').onclick=()=>download(1);
 $('dl4').onclick=()=>download(4);
 
-/* 狭い画面では表示倍率を小さく始める */
-if(innerWidth<560){scale=1;[...$('scales').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',+x.dataset.scale===1));}
+applyPreset('sfc',false);
 /* 初期表示：サンプル */
 (function(){const c=makeSample();setSource(c,'サンプル画像',c.width,c.height);})();
 </script>
