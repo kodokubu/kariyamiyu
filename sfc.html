@@ -101,7 +101,7 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 <div class="row"><label><input type="checkbox" id="bit5" checked> 5bit色深度に丸める（RGB各32段階・32,768色）</label></div>
 <div class="row"><label><input type="checkbox" id="tileLimit"> 8×8タイルごとに15色までにする</label></div>
 <fieldset><legend>成形・仕上げ</legend>
-<div class="row"><label><input type="checkbox" id="isolated" checked> 孤立ドット除去</label></div>
+<div class="row"><label><input type="checkbox" id="isolated"> 孤立ドット除去</label> <span class="muted">1ドットだけ浮いた色を周囲になじませます。ディザの粒も消えます</span></div>
 <div class="row"><label><input type="checkbox" id="edgeClean"> 輪郭・ノイズ整理（多数派になじませる）</label></div>
 </fieldset>
 <p class="muted">パレットは15色＋透明1色を1グループとして下に表示します。タイル制限を入れると、8×8マスの中では15色以内に収まります。</p>
