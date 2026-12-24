@@ -30,7 +30,12 @@ label{cursor:pointer}
 .val{min-width:3.2em;color:#ffb7d5;font-variant-numeric:tabular-nums}
 #drop{border:2px dashed #3a3e4a;border-radius:10px;padding:18px 12px;text-align:center;color:#9aa0ae;cursor:pointer;transition:border-color .15s,background .15s}
 #drop:hover,#drop.over{border-color:#ff7eb6;background:#26202a;color:#e8e9ee}
-#previewWrap{position:relative;background:#0c0d10 repeating-conic-gradient(#191b21 0% 25%,#101116 0% 50%) 0 0/24px 24px;border:1px solid #2c2f38;border-radius:8px;overflow:auto;text-align:center;padding:12px}
+#previewWrap{position:relative;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+#previewWrap.over{border-color:#ff7eb6;box-shadow:inset 0 0 0 3px rgba(255,126,182,.65)}
+#dropHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;background:rgba(20,21,26,.8);border:2px dashed #ff7eb6;color:#fff;padding:10px 20px;border-radius:999px;font-size:15px;font-weight:bold;line-height:1.45;text-align:center;white-space:nowrap;z-index:2}
+#dropHint .sub2{display:block;font-size:11px;font-weight:normal;color:#ffb7d5}
+@media(max-width:480px){#dropHint{font-size:13px;padding:8px 14px}}
+#previewWrap{background:#0c0d10 repeating-conic-gradient(#191b21 0% 25%,#101116 0% 50%) 0 0/24px 24px;border:1px solid #2c2f38;border-radius:8px;overflow:auto;text-align:center;padding:12px}
 #stage{position:relative;display:inline-block;line-height:0}
 #out{image-rendering:pixelated;image-rendering:crisp-edges;background:transparent;max-width:none}
 #grid{position:absolute;inset:0;pointer-events:none;display:none}
@@ -125,7 +130,7 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 <label><input type="checkbox" id="gridOn"> 8×8グリッド</label>
 <button id="compare">押している間だけ元画像</button>
 </div>
-<div id="previewWrap"><div id="stage"><canvas id="out" width="256" height="224"></canvas><canvas id="grid" width="256" height="224"></canvas></div></div>
+<div id="previewWrap" title="クリック／タップで画像を選ぶ"><div id="stage"><canvas id="out" width="256" height="224"></canvas><canvas id="grid" width="256" height="224"></canvas><div id="dropHint">ここに画像をドラッグ＆ドロップ<span class="sub2">クリック／タップでも選べます</span></div></div></div>
 <div class="stats">
 <div class="stat"><div class="k">使用色数</div><div class="v" id="stColors">-</div></div>
 <div class="stat"><div class="k" id="palStatLabel">パレット（15色単位）</div><div class="v" id="stPalettes">-</div></div>
@@ -150,7 +155,7 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 const $=id=>document.getElementById(id);
 let W=256,H=224,presetId='sfc';
 let srcImg=null, srcName='sample', srcW=0, srcH=0;
-let fitMode='fit', scale=2, comparing=false;
+let fitMode='fit', scale=2, comparing=false, isSample=true, dragCount=0;
 let resultCanvas=document.createElement('canvas'); resultCanvas.width=W; resultCanvas.height=H;
 let timer=0, loadToken=0;
 
@@ -215,7 +220,7 @@ function clamp255(v){return v<0?0:v>255?255:v;}
 function loadSample(){
   const token=++loadToken;
   const img=new Image();
-  img.onload=()=>{if(token===loadToken)setSource(img,'サンプル画像',img.naturalWidth,img.naturalHeight);};
+  img.onload=()=>{if(token===loadToken)setSource(img,'サンプル画像',img.naturalWidth,img.naturalHeight,true);};
   img.onerror=()=>{if(token===loadToken)$('status').textContent='サンプル画像を読み込めませんでした…';};
   img.src='sfc-sample.jpg';
 }
@@ -510,8 +515,14 @@ function updateStats(palette,used,idx,marginIndex=-1){
 
 function schedule(){clearTimeout(timer);timer=setTimeout(convert,60);}
 
-function setSource(img,name,w,h){
-  srcImg=img;srcName=name;srcW=w;srcH=h;
+const HINT_HTML='ここに画像をドラッグ＆ドロップ<span class="sub2">クリック／タップでも選べます</span>';
+function updateHint(){
+  const hint=$('dropHint');
+  if(dragCount>0){hint.innerHTML='ここにドロップ♪';hint.style.display='block';}
+  else{hint.innerHTML=HINT_HTML;hint.style.display=isSample?'block':'none';}
+}
+function setSource(img,name,w,h,sample=false){
+  srcImg=img;srcName=name;srcW=w;srcH=h;isSample=sample;updateHint();
   $('fileInfo').textContent=name+'（'+w+'×'+h+'）を読み込みました。ファイルはブラウザの中だけで処理します。';
   convert();
 }
@@ -530,6 +541,24 @@ $('file').onchange=e=>loadFile(e.target.files[0]);
 ['dragover','dragenter'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over');}));
 $('drop').addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
+/* プレビュー（画像表示位置）へのドラッグ＆ドロップ／クリック・タップ */
+const pw=$('previewWrap');
+pw.onclick=()=>$('file').click();
+['dragenter','dragover'].forEach(ev=>pw.addEventListener(ev,e=>{
+  e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy';
+  if(ev==='dragenter')dragCount++;
+  pw.classList.add('over');updateHint();
+}));
+pw.addEventListener('dragleave',e=>{
+  e.preventDefault();dragCount=Math.max(0,dragCount-1);
+  if(!dragCount){pw.classList.remove('over');updateHint();}
+});
+pw.addEventListener('drop',e=>{
+  e.preventDefault();dragCount=0;pw.classList.remove('over');updateHint();
+  loadFile(e.dataTransfer.files[0]);
+});
+/* 枠の外に落としてもページが画像に遷移しないように */
+['dragover','drop'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
 document.addEventListener('paste',e=>{
   const item=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));
   if(item)loadFile(item.getAsFile());
