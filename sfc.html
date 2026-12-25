@@ -170,22 +170,27 @@ const FC_PALETTE=[...new Set(('545454,001e74,081090,300088,440064,5c0030,540400,
 const GB_PALETTE=[[15,56,15],[48,98,48],[139,172,15],[155,188,15]];
 const PRESETS={
  fc:{name:'ファミコン風',w:256,h:240,colors:25,dither:'bayer',tile:4,tileDefault:true,group:4,groupSuffix:'色',scale:2,scaleSmall:2,fixed:FC_PALETTE,
+   bright:5,contrast:20,sat:40,edge:true,isolated:false,
    quant:'ファミコン固定パレット（約54色）から選ぶ',
-   note:'256×240・同時25色まで（背景13色＋スプライト12色が目安）・8×8タイルは4色まで。色は固定パレットから選びます。',
+   note:'256×240・同時25色まで（背景13色＋スプライト12色が目安）・8×8タイルは4色まで。色は固定パレットから選びます。色数が少なく潰れやすいので、明るさ+5・コントラスト+20・彩度+40を初期値にしています。',
    pal:'パレットは4色を1グループとして下に表示します。'},
  gb:{name:'ゲームボーイ風',w:160,h:144,colors:4,dither:'bayer',tile:4,tileDefault:true,group:4,groupSuffix:'色',scale:2,scaleSmall:2,fixed:GB_PALETTE,
+   bright:-5,contrast:25,sat:0,edge:false,isolated:false,
    quant:'ゲームボーイ4階調（緑）にする',
-   note:'160×144・緑の4階調だけ。ディザのパターンで階調を稼ぐのが当時の技です。',
+   note:'160×144・緑の4階調だけ。ディザのパターンで階調を稼ぐのが当時の技です。4階調で潰れやすいので、明るさ-5・コントラスト+25、輪郭整理は細い線を残すため初期OFFにしています。',
    pal:'4階調すべてを下に表示します。'},
  gbc:{name:'ゲームボーイカラー風',w:160,h:144,colors:56,dither:'weak',tile:4,tileDefault:true,group:4,groupSuffix:'色',scale:2,scaleSmall:2,fixed:null,
+   bright:0,contrast:0,sat:10,edge:true,isolated:false,
    quant:'5bit色深度に丸める（RGB各32段階・32,768色）',
    note:'160×144・同時56色まで（背景32色＋スプライト24色）・8×8タイルは4色まで。色そのものは5bit（32,768色）から選べます。',
    pal:'パレットは4色を1グループとして下に表示します。'},
  sfc:{name:'スーパーファミコン風',w:256,h:224,colors:64,dither:'weak',tile:15,tileDefault:false,group:15,groupSuffix:'色＋透明',scale:2,scaleSmall:2,fixed:null,
+   bright:0,contrast:0,sat:10,edge:true,isolated:false,
    quant:'5bit色深度に丸める（RGB各32段階・32,768色）',
    note:'256×224・5bit色（RGB各32段階＝32,768色）。15色は「パレット1組／タイル1つ」の上限で、全体は実機で最大256色まで使えます。初期値は見やすく64色にしています。',
    pal:'パレットは15色＋透明1色を1グループとして下に表示します。タイル制限を入れると、8×8マスの中では15色以内に収まります。'},
  gba:{name:'ゲームボーイアドバンス風',w:240,h:160,colors:128,dither:'weak',tile:15,tileDefault:false,group:15,groupSuffix:'色＋透明',scale:2,scaleSmall:2,fixed:null,
+   bright:0,contrast:0,sat:10,edge:true,isolated:false,
    quant:'5bit色深度に丸める（RGB各32段階・32,768色）',
    note:'240×160・5bit色（32,768色）。実機は256色パレットまで使えますが、初期値はドット感の残る128色にしています。',
    pal:'パレットは15色＋透明1色を1グループとして下に表示します。'}
@@ -194,6 +199,13 @@ function applyPreset(id,run=true){
   presetId=id;const pr=PRESETS[id];W=pr.w;H=pr.h;
   $('colors').value=String(pr.colors);
   $('dither').value=pr.dither;
+  // ハードごとの初期調整（色数の少ないFC/GBは潰れにくい値にしてある）
+  const setAdj=(id,valId,v)=>{$(id).value=v;$(valId).textContent=(v>0?'+':'')+v;};
+  setAdj('bright','brightVal',pr.bright);
+  setAdj('contrast','contrastVal',pr.contrast);
+  setAdj('sat','satVal',pr.sat);
+  $('edgeClean').checked=pr.edge;
+  $('isolated').checked=pr.isolated;
   $('bit5').checked=true;
   $('quantLabel').textContent=pr.quant;
   $('tileLimit').checked=pr.tileDefault;
