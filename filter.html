@@ -116,6 +116,8 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:#6b7180;font-size
 <p class="small">どのフィルタも動画・写真の両方にかけられます。写真にかけると、ノイズや揺れはそのまま動き続けます。</p>
 <div class="row"><label>フィルタの強さ<span class="val" id="strval">70%</span></label>
 <input type="range" id="strength" min="0" max="100" step="1" value="70"></div>
+<div class="row" id="glitchfreqrow" style="display:none"><label>グリッチの頻度<span class="val" id="glitchfreqval">約4.7秒に1回</span></label>
+<input type="range" id="glitchfreq" min="0" max="100" step="1" value="60"></div>
 <details class="tvpanel" id="tvpanel">
 <summary>アナログテレビの細かい調整</summary>
 <p class="small">今までの見た目は「基本」が全部100%の状態です。0%でその効果だけ消えます。</p>
@@ -235,6 +237,14 @@ const FX_NOTES={
 };
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function strength(){return parseInt($("strength").value,10)/100;}
+/* グリッチ頻度スライダー：0=約20秒に1回、60=約5秒に1回、100=約2秒に1回 */
+function glitchIntervalSec(){
+  const f=parseInt($("glitchfreq").value,10)/100;
+  return 20*Math.pow(0.09,f);
+}
+function glitchIntervalFrames(){
+  return Math.round(glitchIntervalSec()*60*(0.55+Math.random()*0.9));
+}
 function fmt(t){
   if(!isFinite(t)||t<0)t=0;
   const m=Math.floor(t/60),s=Math.floor(t%60);
@@ -590,7 +600,7 @@ function drawGlitchBlocks(s,t){
     glitchEventSeed=(Math.random()*1000000000)|0;
     glitchStartFrame=frame;
     glitchEndFrame=frame+Math.round((8+Math.random()*13)*(0.6+0.6*s));
-    glitchNextFrame=glitchEndFrame+Math.round((240+Math.random()*300)/(0.45+0.75*s));
+    glitchNextFrame=glitchEndFrame+glitchIntervalFrames();
     /* たまにフリーズしたブロックが少し残る（受信が止まった感じ） */
     if(Math.random()<0.35){
       if(glitchFrozen.width!==W||glitchFrozen.height!==H){glitchFrozen.width=W;glitchFrozen.height=H;}
@@ -1051,10 +1061,19 @@ document.querySelectorAll("[data-fx]").forEach(b=>{
     document.querySelectorAll("[data-fx]").forEach(x=>x.classList.toggle("sel",x===b));
     $("fxnote").textContent=FX_NOTES[fx]||"";
     $("tvpanel").style.display=(fx==="tv")?"":"none";
+    $("glitchfreqrow").style.display=(fx==="glitch")?"":"none";
   });
 });
 $("strength").addEventListener("input",e=>{
   $("strval").textContent=e.target.value+"%";
+});
+$("glitchfreq").addEventListener("input",()=>{
+  const sec=glitchIntervalSec();
+  $("glitchfreqval").textContent="約"+(sec<10?sec.toFixed(1):Math.round(sec))+"秒に1回";
+  /* 動かしたら次回を近めに置き直して、すぐ様子が見られるようにする */
+  if(frame>=glitchEndFrame){
+    glitchNextFrame=frame+Math.round(glitchIntervalFrames()*(0.3+Math.random()*0.4));
+  }
 });
 $("shaketoggle").addEventListener("click",()=>{
   shakeOn=!shakeOn;
