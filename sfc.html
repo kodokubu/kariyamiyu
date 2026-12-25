@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>レトロドット絵メーカー｜刈谷みゆ</title><meta name="description" content="画像をファミコン風・ゲームボーイ風・ゲームボーイカラー風・スーパーファミコン風・ゲームボーイアドバンス風の解像度と色数制限でドット絵に変換して、実寸や4倍のPNGで保存できるブラウザツールです。刈谷みゆのホムペ内コンテンツ。"><link rel="canonical" href="https://kariyamiyu.pages.dev/sfc"><meta property="og:type" content="website"><meta property="og:site_name" content="刈谷みゆのホムペ"><meta property="og:title" content="レトロドット絵メーカー｜刈谷みゆ"><meta property="og:description" content="ファミコン風からアドバンス風まで、解像度と色数制限つきのレトロドット絵に変換してPNG保存できます。"><meta property="og:url" content="https://kariyamiyu.pages.dev/sfc"><meta property="og:image" content="https://kariyamiyu.pages.dev/ogp/sfc.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://kariyamiyu.pages.dev/ogp/sfc.jpg"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='14' fill='%23fff0f7' stroke='%23ff8fbf' stroke-width='4'/><g stroke='%23e7549b' stroke-width='8' stroke-linecap='round'><line x1='32' y1='14' x2='32' y2='50'/><line x1='16.4' y1='23' x2='47.6' y2='41'/><line x1='47.6' y1='23' x2='16.4' y2='41'/></g></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#14151a;color:#e8e9ee;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-size:14px;line-height:1.6}
@@ -21,6 +22,7 @@ button:hover:not(:disabled){border-color:#ff7eb6}
 button:disabled{opacity:.4;cursor:default}
 button.big{font-size:15px;padding:10px 22px;font-weight:bold;background:#ff7eb6;color:#1a0d14;border-color:#ff7eb6}
 button.on{background:#ff7eb6;color:#1a0d14;border-color:#ff7eb6;font-weight:bold}
+textarea{width:100%;background:#14151a;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:14px;resize:vertical}
 select,input[type=color]{background:#14151a;color:#e8e9ee;border:1px solid #3a3e4a;border-radius:6px;padding:5px 8px;font-family:inherit;font-size:13px}
 input[type=color]{padding:2px;width:52px;height:30px;vertical-align:middle}
 input[type=range]{width:150px;accent-color:#ff7eb6;vertical-align:middle}
@@ -119,11 +121,30 @@ legend{color:#ffb7d5;font-size:12px;padding:0 6px}
 </fieldset>
 <p class="muted" id="palNote"></p>
 </div>
+
+<div class="card">
+<h2><span class="num">4</span>文字入れ（任意）</h2>
+<textarea id="caption" rows="2" placeholder="中央に入れる文字（改行もできます）"></textarea>
+<div class="row">
+<label>フォント <select id="capfont">
+<option value="dot" selected>ドットゴシック16（16bit風）</option>
+<option value="gothic">ゴシック太字</option>
+<option value="mincho">明朝</option>
+<option value="maru">丸文字</option>
+<option value="mono">レトロ等幅</option>
+</select></label>
+<label>文字色 <input type="color" id="capcolor" value="#ffffff"></label>
+<label>ふち色 <input type="color" id="capoutcolor" value="#000000"></label>
+</div>
+<div class="row"><span>文字サイズ</span><input type="range" id="capsize" min="4" max="30" step="0.5" value="12"><span class="val" id="capsizeVal">12%</span></div>
+<div class="row"><span>ふちの太さ</span><input type="range" id="capout" min="0" max="40" step="1" value="18"><span class="val" id="capoutVal">18%</span></div>
+<p class="muted">文字は中央配置で、ハードの実解像度に合わせてドット化して描きます（保存画像にも入ります）。空欄なら入りません。ドットゴシック16はGoogle Fontsの無料フォント（OFL）です。</p>
+</div>
 </div>
 
 <div id="previewCol">
 <div class="card" id="previewCard">
-<h2><span class="num">4</span>プレビューと保存</h2>
+<h2><span class="num">5</span>プレビューと保存</h2>
 <div class="row">
 <span>表示倍率</span>
 <span id="scales"><button data-scale="1">1x</button> <button data-scale="2" class="on">2x</button> <button data-scale="3">3x</button> <button data-scale="4">4x</button></span>
@@ -157,6 +178,7 @@ let W=256,H=224,presetId='sfc';
 let srcImg=null, srcName='sample', srcW=0, srcH=0;
 let fitMode='fit', scale=2, comparing=false, isSample=true, dragCount=0;
 let resultCanvas=document.createElement('canvas'); resultCanvas.width=W; resultCanvas.height=H;
+let baseCanvas=document.createElement('canvas'); baseCanvas.width=W; baseCanvas.height=H; // 文字なしの変換結果
 let timer=0, loadToken=0;
 
 
@@ -217,7 +239,7 @@ function applyPreset(id,run=true){
   $('tileStatLabel').textContent='ユニークタイル / '+((W/8)*(H/8));
   $('dl1').textContent='実寸PNG（'+W+'×'+H+'）';
   $('dl4').textContent='4倍PNG（'+(W*4)+'×'+(H*4)+'）';
-  [$('out'),$('grid'),resultCanvas].forEach(c=>{c.width=W;c.height=H;});
+  [$('out'),$('grid'),resultCanvas,baseCanvas].forEach(c=>{c.width=W;c.height=H;});
   scale=innerWidth<560?pr.scaleSmall:pr.scale;
   [...$('scales').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',+x.dataset.scale===scale));
   [...$('presets').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x.dataset.preset===id));
@@ -460,9 +482,66 @@ function convert(){
     out.data[i]=c[0];out.data[i+1]=c[1];out.data[i+2]=c[2];out.data[i+3]=255;
     used.set(v,(used.get(v)||0)+1);
   }
-  resultCanvas.getContext('2d').putImageData(out,0,0);
+  baseCanvas.getContext('2d').putImageData(out,0,0);
+  renderComposite();
   drawPreview();
   updateStats(palette,used,idx,marginIndex);
+}
+
+/* ---------- 文字入れ（実解像度で描いて2値化し、ドット文字らしくする） ---------- */
+const CAP_FONTS={
+  dot:'"DotGothic16","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif',
+  gothic:'"Hiragino Kaku Gothic ProN","Yu Gothic","Hiragino Sans",sans-serif',
+  mincho:'"Hiragino Mincho ProN","Yu Mincho","Hiragino Serif",serif',
+  maru:'"Hiragino Maru Gothic ProN","Yu Gothic UI","Hiragino Sans",ui-rounded,sans-serif',
+  mono:'"Courier New",monospace'
+};
+function hexRgb(hex){return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];}
+function drawCaptionLayer(){
+  const text=$('caption').value;
+  if(!text.trim())return null;
+  const lines=text.split('\n');
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d');
+  let size=Math.min(W,H)*parseFloat($('capsize').value)/100;
+  const family=CAP_FONTS[$('capfont').value]||CAP_FONTS.dot;
+  const setFont=()=>{x.font=(($('capfont').value==='dot')?'':'bold ')+size+'px '+family;};
+  setFont();
+  // 横幅に収まらない行は縮める
+  const maxW=W*0.94;
+  const widest=Math.max(...lines.map(l=>x.measureText(l).width),1);
+  if(widest>maxW){size*=maxW/widest;setFont();}
+  const outW=size*parseFloat($('capout').value)/100;
+  x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.miterLimit=2;
+  const lh=size*1.25, y0=H/2-(lines.length-1)*lh/2;
+  lines.forEach((line,i)=>{
+    const y=y0+i*lh;
+    if(outW>0){x.strokeStyle=$('capoutcolor').value;x.lineWidth=outW*2;x.strokeText(line,W/2,y);}
+    x.fillStyle=$('capcolor').value;x.fillText(line,W/2,y);
+  });
+  // アンチエイリアスの半透明をなくし、文字色／ふち色の2色に寄せてドット感を出す
+  const img=x.getImageData(0,0,W,H),d=img.data;
+  const fill=hexRgb($('capcolor').value),edge=hexRgb($('capoutcolor').value);
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]<128){d[i+3]=0;continue;}
+    let col=fill;
+    if(outW>0){
+      const df=(d[i]-fill[0])**2+(d[i+1]-fill[1])**2+(d[i+2]-fill[2])**2;
+      const de=(d[i]-edge[0])**2+(d[i+1]-edge[1])**2+(d[i+2]-edge[2])**2;
+      if(de<df)col=edge;
+    }
+    d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;
+  }
+  x.putImageData(img,0,0);
+  return c;
+}
+function renderComposite(){
+  const x=resultCanvas.getContext('2d');
+  x.imageSmoothingEnabled=false;
+  x.clearRect(0,0,W,H);
+  x.drawImage(baseCanvas,0,0);
+  const layer=drawCaptionLayer();
+  if(layer)x.drawImage(layer,0,0);
 }
 
 function drawPreview(){
@@ -531,7 +610,7 @@ const HINT_HTML='ここに画像をドラッグ＆ドロップ<span class="sub2"
 function updateHint(){
   const hint=$('dropHint');
   if(dragCount>0){hint.innerHTML='ここにドロップ♪';hint.style.display='block';}
-  else{hint.innerHTML=HINT_HTML;hint.style.display=isSample?'block':'none';}
+  else{hint.innerHTML=HINT_HTML;hint.style.display=(isSample&&!$('caption').value.trim())?'block':'none';}
 }
 function setSource(img,name,w,h,sample=false){
   srcImg=img;srcName=name;srcW=w;srcH=h;isSample=sample;updateHint();
@@ -603,6 +682,18 @@ bindVal('sat','satVal',v=>(v>0?'+':'')+v);
 ['bgColor','bgTrans','colors','dither','bit5','tileLimit','isolated','edgeClean']
   .forEach(id=>$(id).addEventListener('input',schedule));
 $('gridOn').addEventListener('input',drawPreview);
+['caption','capfont','capcolor','capoutcolor'].forEach(id=>$(id).addEventListener('input',()=>{renderComposite();drawPreview();updateHint();}));
+['capsize','capout'].forEach(id=>{
+  $(id).addEventListener('input',()=>{
+    $(id+'Val').textContent=$(id).value+'%';
+    renderComposite();drawPreview();
+  });
+});
+// Webフォントが届いたら描き直す（届くまでは代替フォントで表示）
+if(document.fonts&&document.fonts.load){
+  document.fonts.load('16px "DotGothic16"').then(()=>{renderComposite();drawPreview();}).catch(()=>{});
+  document.fonts.addEventListener('loadingdone',()=>{renderComposite();drawPreview();});
+}
 
 const cmp=$('compare');
 const cmpOn=e=>{e.preventDefault();comparing=true;drawPreview();};
